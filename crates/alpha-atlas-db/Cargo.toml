@@ -1,0 +1,12 @@
+[package]
+name = "alpha-atlas-db"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Alpha Atlas local-first storage layer, migrations, backups, and outbox tracking"
+
+[dependencies]
+alpha-atlas-core = { path = "../alpha-atlas-core" }
+
+[lints]
+workspace = true

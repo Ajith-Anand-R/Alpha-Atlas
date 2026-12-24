@@ -1,0 +1,12 @@
+[package]
+name = "alpha-atlas-cloud-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Alpha Atlas isolated, versioned API module for Alpha Cloud integration"
+
+[dependencies]
+alpha-atlas-core = { path = "../alpha-atlas-core" }
+
+[lints]
+workspace = true

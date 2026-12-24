@@ -1,0 +1,13 @@
+[package]
+name = "alpha-atlas-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Alpha Atlas durable outbox synchronization and Alpha Cloud client"
+
+[dependencies]
+alpha-atlas-core = { path = "../alpha-atlas-core" }
+alpha-atlas-db = { path = "../alpha-atlas-db" }
+
+[lints]
+workspace = true

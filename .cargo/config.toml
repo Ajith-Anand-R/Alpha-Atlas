@@ -1,0 +1,7 @@
+# Alpha Atlas workspace Cargo configuration
+
+[alias]
+check-all = "check --workspace --all-targets"
+lint = "clippy --workspace --all-targets -- -D warnings"
+fmt-check = "fmt --all -- --check"
+ntest = "nextest run --workspace"
