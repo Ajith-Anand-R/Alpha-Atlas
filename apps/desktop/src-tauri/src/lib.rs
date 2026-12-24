@@ -2,6 +2,9 @@
 
 #[cfg(not(mobile))]
 mod java_runner;
+mod leetcode;
+mod cloud_sync;
+mod cloud_vault;
 
 use alpha_atlas_core::analytics::compute_analytics;
 use alpha_atlas_core::fsrs::{apply_review, preview_intervals};
@@ -79,6 +82,7 @@ const MAX_IMPORT_BYTES: u64 = 25 * 1024 * 1024; // 25 MB cap
 
 struct AppState {
     data: RwLock<WorkspaceState>,
+    sync_busy: std::sync::atomic::AtomicBool,
     snapshot_path: PathBuf,
     resumes_dir: PathBuf,
 }
@@ -847,24 +851,44 @@ fn import_resume_file(
     if meta.len() > MAX_IMPORT_BYTES {
         return Err("File exceeds 25 MB Phase 1 import limit".to_string());
     }
-    let bytes = fs::read(&src).map_err(|e| format!("Cannot read file: {e}"))?;
-    let hash = blake3::hash(&bytes).to_hex().to_string();
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    fs::File::open(&src).map_err(|e| format!("Cannot read file: {e}"))?
+        .take(MAX_IMPORT_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    let name = src.file_name().and_then(|n| n.to_str()).unwrap_or("resume.pdf");
+    store_resume(name, bytes, folder_id, target_role, tags, &app_state)
+}
 
-    let orig_name = src
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("resume.pdf");
-    let safe_name = sanitize_filename(orig_name);
-    let ext = src
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("pdf")
-        .to_ascii_lowercase();
+#[tauri::command]
+fn import_resume_bytes(
+    name: String, content: String, folder_id: String, target_role: String, tags: Option<Vec<String>>,
+    app_state: State<'_, AppState>,
+) -> Result<ImportResumePayload, String> {
+    if content.len() as u64 > MAX_IMPORT_BYTES.div_ceil(3) * 4 {
+        return Err("File exceeds 25 MiB".into());
+    }
+    let bytes = BASE64.decode(content).map_err(|_| "Invalid resume file encoding")?;
+    store_resume(&name, bytes, folder_id, target_role, tags, &app_state)
+}
+
+fn store_resume(
+    name: &str, bytes: Vec<u8>, folder_id: String, target_role: String, tags: Option<Vec<String>>,
+    app_state: &AppState,
+) -> Result<ImportResumePayload, String> {
+    let size = bytes.len() as u64;
+    if size > MAX_IMPORT_BYTES { return Err("File exceeds 25 MiB".into()); }
+    let hash = blake3::hash(&bytes).to_hex().to_string();
+    let safe_name = sanitize_filename(name);
+    let ext = std::path::Path::new(name).extension().and_then(|value| value.to_str())
+        .unwrap_or("pdf").to_ascii_lowercase();
+    if !matches!(ext.as_str(), "pdf" | "docx" | "md" | "txt") {
+        return Err("Choose a PDF, DOCX, Markdown, or text document".into());
+    }
 
     fs::create_dir_all(&app_state.resumes_dir).map_err(|e| e.to_string())?;
     let dest = app_state
         .resumes_dir
-        .join(format!("{}_{}", &hash[..12], safe_name));
+        .join(format!("{hash}.blob"));
     if !dest.exists() {
         fs::write(&dest, &bytes).map_err(|e| format!("Failed to copy into vault: {e}"))?;
     }
@@ -890,7 +914,7 @@ fn import_resume_file(
                 name: safe_name,
                 ext,
                 blake3_hash: hash.clone(),
-                size_bytes: meta.len(),
+                size_bytes: size,
                 local_path: Some(dest.to_string_lossy().to_string()),
                 is_imported: true,
                 is_default: false,
@@ -907,7 +931,7 @@ fn import_resume_file(
                     version: "v1.0".to_string(),
                     updated_at: today,
                     blake3_hash: hash,
-                    size_bytes: meta.len(),
+                    size_bytes: size,
                     note: if duplicate_hash {
                         "Imported locally (matching BLAKE3 digest already exists in vault)."
                             .to_string()
@@ -918,8 +942,8 @@ fn import_resume_file(
             },
         );
     }
-    persist_now(&app_state)?;
-    let payload = build_payload(&app_state)?;
+    persist_now(app_state)?;
+    let payload = build_payload(app_state)?;
     Ok(ImportResumePayload {
         payload,
         duplicate_hash,
@@ -1389,12 +1413,20 @@ pub fn run() {
             let (state, snapshot_path, resumes_dir) = load_or_seed(app.handle());
             app.manage(AppState {
                 data: RwLock::new(state),
+                sync_busy: std::sync::atomic::AtomicBool::new(false),
                 snapshot_path,
                 resumes_dir,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_sync::workspace_sync_configured,
+            cloud_sync::workspace_sync_ready,
+            cloud_sync::pair_workspace,
+            cloud_sync::sync_workspace,
+            cloud_sync::career_resources,
+            leetcode::leetcode_summary,
+            leetcode::import_leetcode,
             get_workspace,
             save_snapshot_now,
             set_theme,
@@ -1422,6 +1454,7 @@ pub fn run() {
             create_resume_folder,
             delete_resume_folder,
             import_resume_file,
+            import_resume_bytes,
             update_resume_doc,
             delete_resume_doc,
             read_resume_preview_base64,

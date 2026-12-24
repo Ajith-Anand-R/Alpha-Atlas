@@ -9,5 +9,7 @@ description = "Alpha Atlas durable outbox synchronization and Alpha Cloud client
 alpha-atlas-core = { path = "../alpha-atlas-core" }
 alpha-atlas-db = { path = "../alpha-atlas-db" }
 
+serde_json = "1"
+
 [lints]
 workspace = true

@@ -1,3 +1,4 @@
+import { CareerResources } from "../components/CareerResources";
 import {
   CalendarDays,
   Check,
@@ -163,6 +164,8 @@ export function BoardView({
             </div>
           </div>
         </div>
+
+        <CareerResources />
 
         {showAdd && (
           <div className="divider-b shrink-0 bg-[var(--bg-surface)] px-4 py-3 sm:px-6">
@@ -387,7 +390,7 @@ export function BoardView({
                       <div key={item.id} className="flex items-center gap-2 py-2 text-[12.5px]">
                         <button type="button" onClick={() => void onToggleChecklist(activeApp.id, item.id)} className="flex flex-1 items-center gap-2.5 text-left">
                           <span
-                            className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", item.done ? "border-[var(--success)] bg-[var(--success)] text-[#09090b]" : "border-[var(--border-strong)]")}
+                            className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", item.done ? "border-[var(--success)] bg-[var(--success)] text-[var(--text-inverse)]" : "border-[var(--border-strong)]")}
                           >
                             {item.done && <Check className="h-2.5 w-2.5 stroke-[3]" />}
                           </span>

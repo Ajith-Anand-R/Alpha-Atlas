@@ -8,5 +8,17 @@ description = "Alpha Atlas local-first storage layer, migrations, backups, and o
 [dependencies]
 alpha-atlas-core = { path = "../alpha-atlas-core" }
 
+serde.workspace = true
+chrono.workspace = true
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+
 [lints]
 workspace = true
+
+
+
+[dev-dependencies]
+proptest = "1"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }

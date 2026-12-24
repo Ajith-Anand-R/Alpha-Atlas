@@ -14,6 +14,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 alpha-atlas-core = { path = "../../../crates/alpha-atlas-core" }
+alpha-atlas-db = { path = "../../../crates/alpha-atlas-db" }
+alpha-atlas-sync = { path = "../../../crates/alpha-atlas-sync" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 base64 = "0.22"
 blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }

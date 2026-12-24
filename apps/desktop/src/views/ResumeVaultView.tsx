@@ -16,7 +16,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -28,7 +28,7 @@ interface ResumeVaultViewProps {
   data: SnapshotPayload;
   isMobile: boolean;
   focusTarget: FocusTarget | null;
-  onImportFile: (sourcePath: string, folderId: string, targetRole: string, tags?: string[]) => Promise<string | null>;
+  onImportFile: (source: string | File, folderId: string, targetRole: string, tags?: string[]) => Promise<string | null>;
   onToggleFlag: (docId: string, flag: "default" | "favorite" | "archive") => Promise<void>;
   onUpdateDoc: (docId: string, folderId: string, targetRole: string, tags: string[], versionNote?: string) => Promise<void>;
   onDeleteDoc: (docId: string) => Promise<void>;
@@ -58,6 +58,7 @@ export function ResumeVaultView({
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const mobileFile = useRef<HTMLInputElement>(null);
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [folderParent, setFolderParent] = useState("");
@@ -115,7 +116,11 @@ export function ResumeVaultView({
     }
   }, [selectedDoc?.id, selectedDoc?.is_imported, selectedDoc?.ext]);
 
-  const handleImport = async () => {
+  const handleImport = async (file?: File) => {
+    if (!file && data.platform === "mobile") {
+      mobileFile.current?.click();
+      return;
+    }
     setImporting(true);
     try {
       const targetFolder = activeFolder === "all" ? (resume_folders[0]?.id ?? "f-java") : activeFolder;
@@ -124,11 +129,11 @@ export function ResumeVaultView({
         if (id) { setSelectedId(id); if (isMobile) setMobilePane("inspector"); }
         return;
       }
-      const picked = await open({
+      const picked = file ?? await open({
         multiple: false,
         filters: [{ name: "Documents", extensions: ["pdf", "docx", "md", "txt"] }],
       });
-      if (!picked || typeof picked !== "string") return;
+      if (!picked || Array.isArray(picked)) return;
       const id = await onImportFile(picked, targetFolder, "General SDE", []);
       if (id) { setSelectedId(id); if (isMobile) setMobilePane("inspector"); }
     } finally {
@@ -159,6 +164,12 @@ export function ResumeVaultView({
       {/* Left Folder Sidebar */}
       <aside className={cn("surface-app divider-r flex w-full shrink-0 flex-col overflow-hidden lg:w-[220px]", isMobile && mobilePane !== "folders" && "hidden")}>
         <div className="p-3">
+          <input type="file" ref={mobileFile} className="hidden" accept=".pdf,.docx,.md,.txt"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void handleImport(file);
+            }} />
           <button type="button" disabled={importing} onClick={() => void handleImport()} className="btn-primary h-8 w-full">
             <Upload className="h-3.5 w-3.5" /> {importing ? "Importing…" : "Import file"}
           </button>

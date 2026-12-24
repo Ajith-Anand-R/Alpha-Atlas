@@ -378,7 +378,7 @@ export function ProblemsView({
                                 aria-label={isDone ? "Mark todo" : "Mark solved"}
                                 className={cn(
                                   "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition",
-                                  isDone ? "border-[var(--success)] bg-[var(--success)] text-[#0B0D10]" : "border-[var(--border-strong)] hover:border-[var(--accent)]"
+                                  isDone ? "border-[var(--success)] bg-[var(--success)] text-[var(--text-inverse)]" : "border-[var(--border-strong)] hover:border-[var(--accent)]"
                                 )}
                               >
                                 {isDone && <Check className="h-3 w-3 stroke-[3]" />}

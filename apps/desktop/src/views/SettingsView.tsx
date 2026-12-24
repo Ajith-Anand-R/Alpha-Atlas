@@ -1,8 +1,9 @@
 import { Download, Moon, RotateCcw, Save, Sun, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { CloudSyncSettings } from "../components/CloudSyncSettings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SectionLabel } from "../components/SharedUI";
-import { api, cn } from "../lib/api";
+import { api, cn, isTauriRuntime } from "../lib/api";
 import {
   LAYER_META,
   STUDY_MODES,
@@ -16,7 +17,7 @@ interface SettingsViewProps {
   onToggleTheme: () => void;
   onUpdateProfile: (userName: string, mins: number, streak: number) => Promise<void>;
   onUpdatePrefs: (layers: PlacementLayer[], mode: StudyMode, mins: number) => Promise<void>;
-  onUpdateCloudUrl: (url: string) => Promise<void>;
+  onCloudPayload: (payload: SnapshotPayload) => void;
   onSaveNow: () => Promise<void>;
   onImportJson: (json: string) => Promise<void>;
   onResetSeed: () => Promise<void>;
@@ -37,7 +38,7 @@ export function SettingsView({
   onToggleTheme,
   onUpdateProfile,
   onUpdatePrefs,
-  onUpdateCloudUrl,
+  onCloudPayload,
   onSaveNow,
   onImportJson,
   onResetSeed,
@@ -45,7 +46,6 @@ export function SettingsView({
   const { settings } = data.state;
   const { jdk, snapshot_path } = data;
   const [userName, setUserName] = useState(settings.user_name);
-  const [cloudUrl, setCloudUrl] = useState(settings.alpha_cloud_url);
   const [targetMins, setTargetMins] = useState(settings.daily_target_minutes);
   const [streakDays, setStreakDays] = useState(settings.streak_days);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -191,19 +191,7 @@ export function SettingsView({
             </span>
           </div>
 
-          <div className="space-y-2 py-3">
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Alpha Cloud Endpoint</div>
-              <span className="text-[11px] text-[var(--text-muted)]">Phase 3 planned · /api/lc/v1/*</span>
-            </div>
-            <div className="flex gap-2">
-              <input value={cloudUrl} onChange={(e) => setCloudUrl(e.target.value)} className="input-field h-8 flex-1 px-2.5 font-mono" />
-              <button type="button" onClick={() => void onUpdateCloudUrl(cloudUrl)} className="btn-secondary h-8 px-3">Save</button>
-            </div>
-            <div className="font-mono text-[10.5px] text-[var(--text-muted)]">
-              Device: {settings.device_id} · Platform: {data.platform}
-            </div>
-          </div>
+          {isTauriRuntime() && <CloudSyncSettings apply={onCloudPayload} />}
         </div>
       </section>
 

@@ -6,7 +6,7 @@ import { MobileBottomNav, MobileTopBar } from "./components/MobileShell";
 import { ToastStack } from "./components/ToastStack";
 import { TopNav, workspaceForView, type WorkspaceMode } from "./components/TopNav";
 import type { StudySessionMode } from "./components/StudyMode";
-import { api, isAndroidUserAgent } from "./lib/api";
+import { api, isAndroidUserAgent, isTauriRuntime } from "./lib/api";
 import type {
   FocusTarget,
   PlacementLayer,
@@ -107,13 +107,36 @@ export default function App() {
     if (payload.state.settings.theme === "light") {
       html.classList.remove("dark");
       html.classList.add("light");
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f7f8fa");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f5f6f8");
     } else {
       html.classList.remove("light");
       html.classList.add("dark");
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0b0d10");
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0c0e12");
     }
   }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let mounted = true;
+    async function sync() {
+      try {
+        if (await api.workspaceSyncReady()) {
+          const result = await api.syncWorkspace();
+          if (mounted) applyPayload(result);
+        }
+      } catch {
+        // The on-device workspace remains available. Settings can report the sync error on demand.
+      }
+    }
+    void sync();
+    const timer = window.setInterval(() => void sync(), 60_000);
+    window.addEventListener("online", sync);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", sync);
+    };
+  }, [applyPayload]);
 
   const navigate = useCallback((view: ViewId, target?: Omit<FocusTarget, "nonce">) => {
     setActiveView(view);
@@ -240,13 +263,14 @@ export default function App() {
           timerRunning={timerRunning}
           onSwitchWorkspace={switchWorkspace}
           onSelectView={(v) => navigate(v)}
+          onStartPractice={() => startStudy(defaultPracticeIds.length ? defaultPracticeIds : data.state.problems.slice(0, 3).map((p) => p.id), "practice")}
           onToggleTimer={() => setTimerRunning((v) => !v)}
           onToggleTheme={() => void handleToggleTheme()}
           onOpenPalette={() => setPaletteOpen(true)}
         />
       )}
 
-      <main className="surface-canvas min-h-0 flex-1 overflow-y-auto">
+      <main className="surface-canvas min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <ErrorBoundary viewKey={activeView}>
           <Suspense fallback={<ViewFallback />}>
             {activeView === "today" && (
@@ -308,7 +332,9 @@ export default function App() {
                 focusTarget={focusTarget?.view === "resumes" ? focusTarget : null}
                 onImportFile={async (sourcePath, folderId, targetRole, tags) => {
                   try {
-                    const res = await api.importResumeFile(sourcePath, folderId, targetRole, tags);
+                    const res = typeof sourcePath === "string"
+                      ? await api.importResumeFile(sourcePath, folderId, targetRole, tags)
+                      : await api.importResumeBytes(sourcePath, folderId, targetRole, tags);
                     applyPayload(res.payload);
                     notify(res.duplicate_hash ? "Imported (matching BLAKE3 already exists)." : "Imported & BLAKE3 verified.", res.duplicate_hash ? "warning" : "success");
                     return res.imported_id;
@@ -356,7 +382,7 @@ export default function App() {
                 onToggleTheme={() => void handleToggleTheme()}
                 onUpdateProfile={async (name, mins, streak) => runAction(() => api.updateProfileSettings(name, mins, streak), "Profile saved.")}
                 onUpdatePrefs={async (layers, mode, mins) => runAction(() => api.updateStudyPreferences(layers, mode, mins), "Preferences updated.")}
-                onUpdateCloudUrl={async (url) => runAction(() => api.updateCloudUrl(url), "Cloud URL saved.")}
+                onCloudPayload={applyPayload}
                 onSaveNow={async () => runAction(() => api.saveSnapshotNow(), "Snapshot saved.")}
                 onImportJson={async (json) => runAction(() => api.importSnapshotJson(json), "Snapshot restored.")}
                 onResetSeed={async () => runAction(() => api.resetWorkspaceSeed(), "Reset to seed data.", "warning")}

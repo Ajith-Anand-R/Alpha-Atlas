@@ -8,5 +8,25 @@ description = "Alpha Atlas isolated, versioned API module for Alpha Cloud integr
 [dependencies]
 alpha-atlas-core = { path = "../alpha-atlas-core" }
 
+alpha-atlas-db = { path = "../alpha-atlas-db" }
+chrono.workspace = true
+anyhow = "1"
+axum = "0.8"
+axum-server = { version = "0.8", default-features = false, features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
+serde.workspace = true
+serde_json = "1"
+blake3 = "1"
+getrandom = "0.4"
+utoipa = "5"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
 [lints]
 workspace = true
+
+[dev-dependencies]
+tempfile = "3"

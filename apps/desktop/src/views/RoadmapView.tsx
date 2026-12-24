@@ -10,6 +10,8 @@ import {
 } from "@xyflow/react";
 import { ArrowRight, Check, ChevronLeft, GitBranch, List, Lock, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { CodeBlock } from "../components/CodeBlock";
+import { ConceptVisualizer, hasExactLesson, resolveLesson } from "../components/ConceptVisualizer";
 import { LayerTag, MeterBar, SectionLabel } from "../components/SharedUI";
 import { cn } from "../lib/api";
 import type {
@@ -279,7 +281,7 @@ export function RoadmapView({ data, isMobile, focusTarget, onNavigate, onUpdateN
 
       {/* Topic Inspector */}
       {selectedNode && (
-        <aside className="surface-app divider-l flex w-full shrink-0 flex-col overflow-hidden lg:w-[360px]">
+        <aside className="surface-app divider-l flex w-full shrink-0 flex-col overflow-hidden lg:w-[420px]">
           <div className="divider-b shrink-0 px-4 py-3">
             {isMobile && (
               <button type="button" onClick={() => setSelectedId(null)} className="mb-2 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent)]">
@@ -338,6 +340,13 @@ export function RoadmapView({ data, isMobile, focusTarget, onNavigate, onUpdateN
 
             <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">{selectedNode.theory}</p>
 
+            {hasExactLesson(selectedNode.id) && (
+              <div className="divider-t pt-4">
+                <SectionLabel>Interactive Dry Run</SectionLabel>
+                <ConceptVisualizer lesson={resolveLesson(selectedNode.id)} compact />
+              </div>
+            )}
+
             {(selectedNode.prerequisites.length > 0 || unlocks.length > 0) && (
               <div className="space-y-2 divider-t pt-4">
                 {selectedNode.prerequisites.length > 0 && (
@@ -369,9 +378,11 @@ export function RoadmapView({ data, isMobile, focusTarget, onNavigate, onUpdateN
 
             <div className="divider-t pt-4">
               <SectionLabel>Java Pattern Template</SectionLabel>
-              <pre className="code-surface overflow-x-auto rounded-md p-3 font-mono text-[11.5px] leading-relaxed">
-                <code>{selectedNode.java_template}</code>
-              </pre>
+              <CodeBlock
+                code={selectedNode.java_template}
+                label={`${selectedNode.title}.java`}
+                compact
+              />
             </div>
 
             {selectedNode.common_mistakes.length > 0 && (

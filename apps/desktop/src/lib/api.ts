@@ -29,6 +29,10 @@ export function isAndroidUserAgent(): boolean {
 const tauri = () => isTauriRuntime();
 
 export const api = {
+  workspaceSyncConfigured: () => invoke<boolean>("workspace_sync_configured"),
+  workspaceSyncReady: () => invoke<boolean>("workspace_sync_ready"),
+  pairWorkspace: (contents: string) => invoke<void>("pair_workspace", { contents }),
+  syncWorkspace: (join = false) => invoke<SnapshotPayload>("sync_workspace", { join }),
   getWorkspace: (): Promise<SnapshotPayload> =>
     tauri() ? invoke<SnapshotPayload>("get_workspace") : previewBackend.getWorkspace(),
   saveSnapshotNow: (): Promise<SnapshotPayload> =>
@@ -168,6 +172,16 @@ export const api = {
     tauri()
       ? invoke<ImportResumePayload>("import_resume_file", { sourcePath, folderId, targetRole, tags })
       : previewBackend.importResumeFile(sourcePath, folderId, targetRole, tags),
+  importResumeBytes: async (file: File, folderId: string, targetRole: string, tags?: string[]) => {
+    if (file.size > 25 * 1024 * 1024) throw new Error("File exceeds 25 MiB.");
+    const content = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+      reader.onerror = () => reject(reader.error ?? new Error("Unable to read the resume."));
+      reader.readAsDataURL(file);
+    });
+    return invoke<ImportResumePayload>("import_resume_bytes", { name: file.name, content, folderId, targetRole, tags });
+  },
   updateResumeDoc: (
     docId: string,
     folderId: string,

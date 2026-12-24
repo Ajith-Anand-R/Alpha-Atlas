@@ -154,8 +154,8 @@ export function MobileBottomNav({
                   <Icon className="h-[18px] w-[18px]" />
                   {item.badge > 0 && (
                     <span
-                      className="num absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-bold text-[#0B0D10]"
-                      style={{ background: "var(--accent)" }}
+                      className="num absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9.5px] font-bold"
+                      style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
                     >
                       {item.badge}
                     </span>
