@@ -1,66 +1,80 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  CheckCircle2,
-  Code2,
   Minus,
   Moon,
+  PanelRight,
+  Pause,
+  Play,
+  RotateCcw,
   Search,
   Square,
   Sun,
   X,
 } from "lucide-react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cn, isTauriRuntime } from "../lib/api";
-import { LAYER_META, type PlacementLayer, type ThemeMode } from "../types";
+import { LAYER_META, type JdkStatus, type PlacementLayer, type ThemeMode, type ViewId } from "../types";
+import { AtlasMark } from "./SharedUI";
+import { NAV_ITEMS } from "./Sidebar";
 
 interface TitlebarProps {
+  activeView: ViewId;
   theme: ThemeMode;
   activeLayers: PlacementLayer[];
   lastSnapshotAt: string;
+  jdk: JdkStatus;
+  inspectorOpen: boolean;
+  showInspectorToggle: boolean;
+  timerSecs: number;
+  timerRunning: boolean;
+  onToggleTimer: () => void;
+  onResetTimer: () => void;
+  onToggleInspector: () => void;
   onToggleTheme: () => void;
   onOpenPalette: () => void;
   onToggleLayer: (layer: PlacementLayer) => void;
 }
 
 export function Titlebar({
+  activeView,
   theme,
   activeLayers,
   lastSnapshotAt,
+  jdk,
+  inspectorOpen,
+  showInspectorToggle,
+  timerSecs,
+  timerRunning,
+  onToggleTimer,
+  onResetTimer,
+  onToggleInspector,
   onToggleTheme,
   onOpenPalette,
   onToggleLayer,
 }: TitlebarProps) {
-  const handleMinimize = () => {
-    if (isTauriRuntime()) void getCurrentWindow().minimize();
-  };
-  const handleMaximize = () => {
-    if (isTauriRuntime()) void getCurrentWindow().toggleMaximize();
-  };
-  const handleClose = () => {
-    if (isTauriRuntime()) void getCurrentWindow().close();
-  };
+  const inTauri = isTauriRuntime();
+  const current = NAV_ITEMS.find((n) => n.id === activeView);
+  const fmt = `${String(Math.floor(timerSecs / 60)).padStart(2, "0")}:${String(timerSecs % 60).padStart(2, "0")}`;
 
   return (
     <header
       data-tauri-drag-region
-      className="glass-panel relative z-30 flex h-[46px] shrink-0 select-none items-center justify-between border-x-0 border-t-0 px-3"
+      className="surface-app divider-b relative z-30 flex h-[40px] shrink-0 select-none items-center justify-between gap-2 px-2.5"
     >
-      {/* Left: Brand & Layer pills */}
-      <div className="flex items-center gap-3" data-tauri-drag-region>
-        <div className="flex items-center gap-2 pr-1">
-          <div className="gradient-accent flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-white shadow-lg shadow-indigo-500/25">
-            α
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-sm font-semibold tracking-tight">Alpha Atlas</span>
-            <span className="hidden text-[10px] font-medium uppercase tracking-widest text-[var(--text-muted)] sm:inline">
-              OS
-            </span>
-          </div>
+      {/* Left: Brand & Active View */}
+      <div className="flex min-w-0 items-center gap-2.5" data-tauri-drag-region>
+        <div className="flex items-center gap-2 pl-0.5">
+          <AtlasMark size={20} />
+          <span className="text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+            Alpha Atlas
+          </span>
         </div>
 
-        <div className="h-4 w-px bg-[var(--glass-border)]" />
+        <span className="text-[var(--border-strong)]">/</span>
+        <span className="truncate text-[12.5px] text-[var(--text-secondary)]">
+          {current?.label ?? "Workspace"}
+        </span>
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="ml-2 hidden items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 lg:flex">
           {(["service_mnc", "core_sde", "product_sde"] as PlacementLayer[]).map((layer) => {
             const active = activeLayers.includes(layer);
             const meta = LAYER_META[layer];
@@ -71,10 +85,10 @@ export function Titlebar({
                 onClick={() => onToggleLayer(layer)}
                 title={`${meta.label}: ${meta.desc}`}
                 className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] font-semibold transition",
+                  "rounded-[4px] px-2 py-0.5 font-mono text-[10.5px] font-medium transition",
                   active
-                    ? "border-indigo-400/45 bg-indigo-500/20 text-indigo-200 shadow-sm shadow-indigo-500/20 light:text-indigo-700"
-                    : "border-transparent text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-secondary)]"
+                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                 )}
               >
                 {meta.short}
@@ -84,76 +98,123 @@ export function Titlebar({
         </div>
       </div>
 
-      {/* Center: Command Palette trigger */}
+      {/* Center: Compact Command Trigger */}
       <button
         type="button"
         onClick={onOpenPalette}
-        className="glass-subtle group flex h-8 w-full max-w-[380px] items-center justify-between gap-2 rounded-xl px-3 text-xs text-[var(--text-muted)] transition hover:border-indigo-400/40 hover:text-[var(--text-secondary)]"
+        className="flex h-[26px] w-full max-w-[300px] items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[12px] text-[var(--text-muted)] transition hover:border-[var(--border-default)] hover:text-[var(--text-secondary)]"
       >
-        <span className="flex items-center gap-2 truncate">
-          <Search className="h-3.5 w-3.5 shrink-0 text-indigo-400/80" />
-          <span className="truncate">Search problems, notes, companies…</span>
+        <span className="flex items-center gap-1.5 truncate">
+          <Search className="h-3 w-3 shrink-0" />
+          <span className="truncate">Command…</span>
         </span>
-        <kbd className="hidden shrink-0 rounded-md border border-[var(--glass-border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] sm:inline">
-          Ctrl+K
-        </kbd>
+        <kbd className="kbd hidden sm:inline">Ctrl+K</kbd>
       </button>
 
-      {/* Right: Sync indicator, theme toggle, window controls */}
-      <div className="flex items-center gap-1.5">
-        <div
-          title={`Local snapshot saved: ${lastSnapshotAt} (Alpha Cloud sync wired in Phase 3)`}
-          className="hidden items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 lg:flex"
-        >
-          <CheckCircle2 className="h-3 w-3" />
-          <span>Local</span>
+      {/* Right: Timer, Status, Controls */}
+      <div className="flex shrink-0 items-center gap-1">
+        {/* Unobtrusive Persistent Study Timer */}
+        <div className="mr-1 hidden items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 md:flex">
+          <button
+            type="button"
+            onClick={onToggleTimer}
+            aria-label={timerRunning ? "Pause study timer" : "Start study timer"}
+            className="rounded p-0.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+          </button>
+          <span
+            className="num font-mono text-[11px] font-medium"
+            style={{ color: timerRunning ? "var(--accent)" : "var(--text-secondary)" }}
+          >
+            {fmt}
+          </span>
+          {timerSecs > 0 && (
+            <button
+              type="button"
+              onClick={onResetTimer}
+              aria-label="Reset study timer"
+              className="rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+            </button>
+          )}
         </div>
 
+        {/* Honest Storage / Preview Indicator */}
         <div
-          title="OpenJDK 21 Sandbox Ready"
-          className="hidden items-center gap-1 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-400 xl:flex"
+          title={
+            inTauri
+              ? `Local snapshot: ${lastSnapshotAt}${jdk.available ? " · JDK 21 ready" : ""}`
+              : "Browser Preview Mode (localStorage)"
+          }
+          className="hidden items-center gap-1.5 px-2 text-[11px] text-[var(--text-muted)] xl:flex"
         >
-          <Code2 className="h-3 w-3" />
-          <span>JDK 21</span>
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: inTauri ? "var(--success)" : "var(--warning)" }}
+          />
+          <span>{inTauri ? "Local" : "Preview"}</span>
         </div>
+
+        {showInspectorToggle && (
+          <button
+            type="button"
+            onClick={onToggleInspector}
+            title="Toggle contextual panel (Ctrl+\)"
+            aria-label="Toggle right panel"
+            className={cn(
+              "flex h-7 w-7 items-center justify-center rounded-md transition",
+              inspectorOpen
+                ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            <PanelRight className="h-3.5 w-3.5" />
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onToggleTheme}
-          title="Toggle Dark / Light Glass (Ctrl+Shift+L)"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+          title="Toggle theme (Ctrl+Shift+L)"
+          aria-label="Toggle theme"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
           {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
 
-        <div className="mx-1 h-4 w-px bg-[var(--glass-border)]" />
-
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={handleMinimize}
-            aria-label="Minimize"
-            className="flex h-7 w-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleMaximize}
-            aria-label="Maximize"
-            className="flex h-7 w-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="flex h-7 w-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition hover:bg-rose-500/85 hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {inTauri && (
+          <>
+            <div className="mx-1 h-3.5 w-px bg-[var(--border-subtle)]" />
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => void getCurrentWindow().minimize()}
+                aria-label="Minimize"
+                className="flex h-7 w-8 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void getCurrentWindow().toggleMaximize()}
+                aria-label="Maximize"
+                className="flex h-7 w-8 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <Square className="h-2.5 w-2.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void getCurrentWindow().close()}
+                aria-label="Close"
+                className="flex h-7 w-8 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[#dc2626] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

@@ -3,7 +3,11 @@ name = "alpha-atlas-desktop"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Alpha Atlas Desktop — Tauri 2 shell hosting Rust core, BLAKE3 vault, and JDK 21 sandbox"
+description = "Alpha Atlas — Tauri 2 Desktop & Android app hosting Rust core, BLAKE3 vault, and desktop JDK 21 sandbox"
+
+[lib]
+name = "alpha_atlas_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

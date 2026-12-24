@@ -1,26 +1,65 @@
-import { BookOpen, Link2, Plus, Save, Search, Star } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  Bold,
+  BookOpen,
+  CheckSquare,
+  ChevronLeft,
+  Code,
+  Heading2,
+  List,
+  Plus,
+  Save,
+  Search,
+  Star,
+  Table,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmptyState, SectionLabel } from "../components/SharedUI";
 import { cn } from "../lib/api";
-import type { SnapshotPayload } from "../types";
+import type { FocusTarget, SnapshotPayload, ViewId } from "../types";
 
 interface NotesViewProps {
   data: SnapshotPayload;
+  isMobile: boolean;
+  focusTarget: FocusTarget | null;
+  onNavigate: (view: ViewId, target?: Omit<FocusTarget, "nonce">) => void;
   onSaveNote: (payload: {
-    id: string | null;
-    title: string;
-    category: string;
-    content: string;
-    tags: string[];
+    id: string | null; title: string; category: string; content: string; tags: string[]; linkedProblems?: string[]; linkedCompanies?: string[];
   }) => Promise<void>;
+  onToggleFavorite: (noteId: string) => Promise<void>;
+  onDeleteNote: (noteId: string) => Promise<void>;
 }
 
-export function NotesView({ data, onSaveNote }: NotesViewProps) {
-  const { notes } = data.state;
+const CATEGORIES = ["All", "Pattern", "Mistake", "Cheat Sheet", "Project", "Interview", "Java"];
+
+export function NotesView({
+  data,
+  isMobile,
+  focusTarget,
+  onNavigate,
+  onSaveNote,
+  onToggleFavorite,
+  onDeleteNote,
+}: NotesViewProps) {
+  const { notes, problems, applications } = data.state;
   const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("All");
+  const [onlyFav, setOnlyFav] = useState(false);
   const [selectedId, setSelectedId] = useState<string>(notes[0]?.id ?? "");
-  const [mode, setMode] = useState<"preview" | "edit" | "split">("split");
+  const [mode, setMode] = useState<"edit" | "split" | "preview">(isMobile ? "preview" : "split");
+  const [mobilePane, setMobilePane] = useState<"list" | "editor">("list");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (focusTarget?.entityId) {
+      setSelectedId(focusTarget.entityId);
+      if (isMobile) setMobilePane("editor");
+    }
+  }, [focusTarget, isMobile]);
 
   const activeNote = notes.find((n) => n.id === selectedId) ?? notes[0] ?? null;
 
@@ -28,219 +67,253 @@ export function NotesView({ data, onSaveNote }: NotesViewProps) {
   const [category, setCategory] = useState(activeNote?.category ?? "Pattern");
   const [content, setContent] = useState(activeNote?.content ?? "");
   const [tagsText, setTagsText] = useState(activeNote?.tags.join(", ") ?? "");
+  const [linkedProbs, setLinkedProbs] = useState<string[]>(activeNote?.linked_problems ?? []);
+  const [linkedComps, setLinkedComps] = useState<string[]>(activeNote?.linked_companies ?? []);
 
   useEffect(() => {
     if (!activeNote) return;
-    setTitle(activeNote.title);
-    setCategory(activeNote.category);
-    setContent(activeNote.content);
-    setTagsText(activeNote.tags.join(", "));
+    setTitle(activeNote.title); setCategory(activeNote.category); setContent(activeNote.content);
+    setTagsText(activeNote.tags.join(", ")); setLinkedProbs(activeNote.linked_problems); setLinkedComps(activeNote.linked_companies);
   }, [activeNote?.id]);
+
+  const isDirty = activeNote
+    ? title !== activeNote.title || category !== activeNote.category || content !== activeNote.content ||
+      tagsText !== activeNote.tags.join(", ") || linkedProbs.join(",") !== activeNote.linked_problems.join(",") ||
+      linkedComps.join(",") !== activeNote.linked_companies.join(",")
+    : false;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter(
-      (n) =>
-        n.title.toLowerCase().includes(q) ||
-        n.content.toLowerCase().includes(q) ||
-        n.tags.some((t) => t.toLowerCase().includes(q))
-    );
-  }, [notes, search]);
+    return notes.filter((n) => {
+      if (onlyFav && !n.favorite) return false;
+      if (catFilter !== "All" && n.category !== catFilter) return false;
+      if (!q) return true;
+      return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || n.tags.some((t) => t.toLowerCase().includes(q));
+    });
+  }, [notes, search, catFilter, onlyFav]);
+
+  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+
+  const insertSnippet = (snip: string) => {
+    const el = taRef.current;
+    if (!el) { setContent((c) => `${c}\n${snip}`); return; }
+    const s = el.selectionStart; const e = el.selectionEnd;
+    setContent(`${content.slice(0, s)}${snip}${content.slice(e)}`);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(s + snip.length, s + snip.length); });
+  };
 
   const handleSave = async () => {
     await onSaveNote({
-      id: activeNote?.id ?? null,
-      title,
-      category,
-      content,
-      tags: tagsText
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      id: activeNote?.id ?? null, title, category, content,
+      tags: tagsText.split(",").map((t) => t.trim()).filter(Boolean),
+      linkedProblems: linkedProbs, linkedCompanies: linkedComps,
     });
   };
 
   const handleCreate = async () => {
     await onSaveNote({
-      id: null,
-      title: "New Study Note",
-      category: "Pattern",
-      content: "# New Note\n\nWrite your key invariants, Java snippets, or interview takeaways here.",
+      id: null, title: "Untitled note", category: "Pattern",
+      content: "# Untitled note\n\nCapture invariants, Java snippets, or interview takeaways.",
       tags: ["draft"],
     });
+    if (isMobile) setMobilePane("editor");
   };
 
   return (
-    <div className="grid min-h-[calc(100vh-92px)] grid-cols-1 gap-4 xl:grid-cols-12">
-      {/* Left: Notes List */}
-      <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4 xl:col-span-3">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notes…"
-              className="glass-input h-9 w-full rounded-xl pl-8 pr-2.5 text-xs"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleCreate()}
-            title="New note"
-            className="gradient-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-1.5 overflow-y-auto">
-          {filtered.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              onClick={() => setSelectedId(n.id)}
-              className={cn(
-                "glass-subtle w-full rounded-xl p-3 text-left transition",
-                activeNote?.id === n.id && "border-indigo-400/50 bg-indigo-500/15"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-semibold">{n.title}</span>
-                {n.favorite && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
-              </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                <span>{n.category}</span>
-                <span className="font-mono">{n.updated_at}</span>
-              </div>
+    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      {/* Left Notes List */}
+      <aside className={cn("surface-app divider-r flex w-full shrink-0 flex-col overflow-hidden lg:w-[240px]", isMobile && mobilePane !== "list" && "hidden")}>
+        <div className="divider-b space-y-2 p-3">
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes…" className="input-field h-8 w-full pl-8 pr-2" />
+            </div>
+            <button type="button" onClick={() => setOnlyFav((v) => !v)} aria-label="Favorites" className="btn-ghost h-8 w-8 p-0">
+              <Star className={cn("h-3.5 w-3.5", onlyFav && "fill-current")} style={onlyFav ? { color: "var(--warning)" } : undefined} />
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Center: Editor / Preview */}
-      <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4 xl:col-span-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="glass-input h-9 min-w-[180px] flex-1 rounded-xl px-3 text-sm font-semibold"
-          />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="glass-input h-9 rounded-xl px-2.5 text-xs"
-          >
-            <option>Pattern</option>
-            <option>Mistake</option>
-            <option>Cheat Sheet</option>
-            <option>Project</option>
-            <option>Interview</option>
-            <option>Java</option>
-          </select>
-          <div className="flex rounded-xl border border-[var(--glass-border)] p-0.5 text-[11px]">
-            {(["edit", "split", "preview"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 capitalize transition",
-                  mode === m ? "bg-indigo-500/25 text-[var(--text-primary)]" : "text-[var(--text-muted)]"
-                )}
-              >
-                {m}
+            <button type="button" onClick={() => void handleCreate()} aria-label="New note" className="btn-primary h-8 w-8 p-0">
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="no-scrollbar flex gap-1 overflow-x-auto">
+            {CATEGORIES.map((c) => (
+              <button key={c} type="button" onClick={() => setCatFilter(c)} className={cn("shrink-0 rounded-[4px] px-2 py-0.5 text-[11px]", catFilter === c ? "bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]" : "text-[var(--text-muted)]")}>
+                {c}
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            className="gradient-accent inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white"
-          >
-            <Save className="h-3.5 w-3.5" /> Save
-          </button>
         </div>
 
-        <input
-          value={tagsText}
-          onChange={(e) => setTagsText(e.target.value)}
-          placeholder="Tags (comma-separated)…"
-          className="glass-input h-8 rounded-xl px-3 font-mono text-[11px]"
-        />
+        <div className="min-h-0 flex-1 divide-y divide-[var(--border-subtle)] overflow-y-auto">
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-[12px] text-[var(--text-muted)]">No notes match.</p>
+          ) : (
+            filtered.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => { setSelectedId(n.id); if (isMobile) setMobilePane("editor"); }}
+                className={cn(
+                  "row-interactive block w-full px-3 py-2.5 text-left",
+                  activeNote?.id === n.id && "bg-[var(--bg-elevated)]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[13px] font-medium text-[var(--text-primary)]">{n.title}</span>
+                  {n.favorite && <Star className="h-3 w-3 shrink-0 fill-current" style={{ color: "var(--warning)" }} />}
+                </div>
+                <div className="num mt-0.5 text-[11px] text-[var(--text-muted)]">{n.category} · {n.updated_at}</div>
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
 
-        <div
-          className={cn(
-            "grid min-h-[380px] flex-1 gap-3",
-            mode === "split" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
-          )}
-        >
-          {(mode === "edit" || mode === "split") && (
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              className="glass-input h-full min-h-[360px] w-full resize-none rounded-xl p-3 font-mono text-xs leading-relaxed"
-            />
-          )}
-          {(mode === "preview" || mode === "split") && (
-            <div className="alpha-md glass-subtle h-full overflow-y-auto rounded-xl p-4 text-xs">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+      {/* Centre Calm Editor / Preview */}
+      <div className={cn("flex min-w-0 flex-1 flex-col overflow-hidden", isMobile && mobilePane !== "editor" && "hidden")}>
+        {!activeNote ? (
+          <EmptyState icon={<BookOpen className="h-4 w-4" />} title="No notes yet" description="Capture patterns, mistakes, and interview Q&A in Markdown." action={<button type="button" onClick={() => void handleCreate()} className="btn-primary h-8 px-3">New note</button>} />
+        ) : (
+          <>
+            <div className="divider-b flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {isMobile && (
+                  <button type="button" onClick={() => setMobilePane("list")} className="btn-ghost h-8 w-8 p-0" aria-label="All notes">
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                )}
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold tracking-tight text-[var(--text-primary)] focus:outline-none"
+                />
+                {isDirty && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--warning)" }} title="Unsaved changes" />}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="input-field hidden h-7 px-2 text-[11.5px] sm:block">
+                  {CATEGORIES.slice(1).map((c) => <option key={c}>{c}</option>)}
+                </select>
+                <div className="flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]">
+                  {(isMobile ? (["edit", "preview"] as const) : (["edit", "split", "preview"] as const)).map((m) => (
+                    <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-[4px] px-2 py-0.5 capitalize", mode === m ? "bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]" : "text-[var(--text-muted)]")}>
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => void onToggleFavorite(activeNote.id)} aria-label="Favorite" className="btn-ghost h-7 w-7 p-0">
+                  <Star className={cn("h-3.5 w-3.5", activeNote.favorite && "fill-current")} style={activeNote.favorite ? { color: "var(--warning)" } : undefined} />
+                </button>
+                <button type="button" onClick={() => setConfirmDeleteId(activeNote.id)} aria-label="Delete" className="btn-ghost h-7 w-7 p-0" style={{ color: "var(--danger)" }}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" onClick={() => void handleSave()} className="btn-primary h-7 px-2.5 text-[11.5px]">
+                  <Save className="h-3 w-3" /> Save
+                </button>
+              </div>
             </div>
-          )}
-        </div>
+
+            {(mode === "edit" || mode === "split") && (
+              <div className="divider-b flex shrink-0 items-center justify-between gap-2 px-4 py-1 text-[11px] text-[var(--text-muted)]">
+                <div className="flex items-center gap-0.5">
+                  {[
+                    { icon: Heading2, title: "Heading", snip: "\n## Heading\n" },
+                    { icon: Bold, title: "Bold", snip: "**text**" },
+                    { icon: Code, title: "Code block", snip: "\n```java\n// code\n```\n" },
+                    { icon: List, title: "List", snip: "\n- item\n" },
+                    { icon: CheckSquare, title: "Task", snip: "\n- [ ] task\n" },
+                    { icon: Table, title: "Table", snip: "\n| A | B |\n| - | - |\n| 1 | 2 |\n" },
+                  ].map((tb) => {
+                    const Icon = tb.icon;
+                    return (
+                      <button key={tb.title} type="button" title={tb.title} onClick={() => insertSnippet(tb.snip)} className="rounded p-1.5 hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="num font-mono">{wordCount} words</span>
+              </div>
+            )}
+
+            <div className={cn("grid min-h-0 flex-1 overflow-hidden", mode === "split" && !isMobile ? "grid-cols-2" : "grid-cols-1")}>
+              {(mode === "edit" || mode === "split") && (
+                <textarea
+                  ref={taRef}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className={cn("h-full w-full resize-none bg-[var(--bg-canvas)] p-5 font-mono text-[12.5px] leading-relaxed text-[var(--text-primary)] focus:outline-none", mode === "split" && !isMobile && "divider-r")}
+                />
+              )}
+              {(mode === "preview" || mode === "split") && (
+                <div className="alpha-md h-full overflow-y-auto px-6 py-5 text-[13.5px]">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Right: Backlinks */}
-      <div className="glass-panel flex flex-col gap-4 rounded-2xl p-4 xl:col-span-3">
-        <div className="flex items-center gap-2">
-          <Link2 className="h-4 w-4 text-cyan-400" />
-          <h3 className="text-sm font-semibold">Backlinks &amp; Context</h3>
-        </div>
-
-        {activeNote ? (
-          <div className="space-y-4 text-xs">
-            <div>
-              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Linked Problems
-              </div>
-              {activeNote.linked_problems.length === 0 ? (
-                <div className="text-[11px] text-[var(--text-muted)]">None linked yet</div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {activeNote.linked_problems.map((p) => (
-                    <span key={p} className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2 py-1 font-mono text-[10px] text-cyan-300">
-                      {p}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Linked Companies
-              </div>
-              {activeNote.linked_companies.length === 0 ? (
-                <div className="text-[11px] text-[var(--text-muted)]">None linked yet</div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {activeNote.linked_companies.map((c) => (
-                    <span key={c} className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-300">
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-3 text-[11px] text-[var(--text-secondary)]">
-              <BookOpen className="mb-1 h-4 w-4 text-indigo-400" />
-              Phase 2 upgrades search to <strong>SQLite FTS5</strong> with instant full-text indexing across all notes, mistakes, and code snippets.
-            </div>
+      {/* Right Backlinks Rail (Desktop) */}
+      {!isMobile && activeNote && (
+        <aside className="surface-app divider-l hidden w-[240px] shrink-0 space-y-5 overflow-y-auto p-4 xl:block">
+          <div>
+            <SectionLabel>Tags</SectionLabel>
+            <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="tag1, tag2" className="input-field h-8 w-full px-2 font-mono text-[11.5px]" />
           </div>
-        ) : null}
-      </div>
+
+          <div className="divider-t pt-4">
+            <SectionLabel>Linked Problems</SectionLabel>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {linkedProbs.map((pid) => {
+                const p = problems.find((x) => x.id === pid);
+                return (
+                  <span key={pid} className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px]">
+                    <button type="button" onClick={() => p && onNavigate("problems", { view: "problems", entityId: p.id })} className="text-[var(--accent)] hover:underline">
+                      {p ? `#${p.leetcode_num}` : pid}
+                    </button>
+                    <button type="button" onClick={() => setLinkedProbs((a) => a.filter((x) => x !== pid))} className="text-[var(--text-muted)]">×</button>
+                  </span>
+                );
+              })}
+            </div>
+            <select value="" onChange={(e) => { if (e.target.value && !linkedProbs.includes(e.target.value)) setLinkedProbs((a) => [...a, e.target.value]); }} className="input-field h-7 w-full px-1.5 text-[11px]">
+              <option value="">+ Link problem…</option>
+              {problems.map((p) => <option key={p.id} value={p.id}>#{p.leetcode_num} {p.title}</option>)}
+            </select>
+          </div>
+
+          <div className="divider-t pt-4">
+            <SectionLabel>Linked Companies</SectionLabel>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {linkedComps.map((c) => {
+                const app = applications.find((a) => a.company.toLowerCase() === c.toLowerCase());
+                return (
+                  <span key={c} className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px]">
+                    <button type="button" onClick={() => app && onNavigate("board", { view: "board", entityId: app.id })} className="text-[var(--text-primary)] hover:underline">{c}</button>
+                    <button type="button" onClick={() => setLinkedComps((a) => a.filter((x) => x !== c))} className="text-[var(--text-muted)]">×</button>
+                  </span>
+                );
+              })}
+            </div>
+            <select value="" onChange={(e) => { if (e.target.value && !linkedComps.includes(e.target.value)) setLinkedComps((a) => [...a, e.target.value]); }} className="input-field h-7 w-full px-1.5 text-[11px]">
+              <option value="">+ Link company…</option>
+              {applications.map((a) => <option key={a.id} value={a.company}>{a.company}</option>)}
+            </select>
+          </div>
+        </aside>
+      )}
+
+      <ConfirmDialog
+        open={confirmDeleteId !== null}
+        onOpenChange={(o) => !o && setConfirmDeleteId(null)}
+        title="Delete note?"
+        description="Permanently removes this note from your local vault."
+        confirmLabel="Delete"
+        onConfirm={async () => { if (confirmDeleteId) { await onDeleteNote(confirmDeleteId); setSelectedId(""); if (isMobile) setMobilePane("list"); } }}
+      />
     </div>
   );
 }

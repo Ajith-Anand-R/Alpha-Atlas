@@ -824,6 +824,7 @@ fn seed_java_snippets() -> Vec<JavaSnippet> {
     ]
 }
 
+#[allow(clippy::too_many_lines)]
 fn seed_cs_modules() -> Vec<CsModule> {
     vec![
         CsModule {
@@ -842,18 +843,48 @@ fn seed_cs_modules() -> Vec<CsModule> {
             ],
         },
         CsModule {
+            id: "cs-collections".into(),
+            title: "Java Collections".into(),
+            layers: vec![PlacementLayer::ServiceMnc, PlacementLayer::CoreSde, PlacementLayer::ProductSde],
+            mastery_pct: 76,
+            key_points: vec![
+                "ArrayList (amortized O(1) append, 1.5x growth) vs LinkedList (O(n) random access, pointer overhead).".into(),
+                "HashMap (O(1) avg, treeifies at >=8 with capacity >=64) vs LinkedHashMap (insertion/access order) vs TreeMap (O(log n)).".into(),
+                "Fail-fast iterators (ConcurrentModificationException) vs fail-safe (CopyOnWriteArrayList).".into(),
+            ],
+            flashcards: vec![
+                ("Why override both equals() and hashCode()?".into(), "Equal objects MUST produce identical hash codes; otherwise HashMap places them in different buckets and lookups fail.".into()),
+                ("Comparable vs Comparator?".into(), "Comparable defines natural order inside the class (compareTo); Comparator defines external/multiple orders (compare).".into()),
+            ],
+        },
+        CsModule {
             id: "cs-jvm-concurrency".into(),
-            title: "JVM & Concurrency".into(),
+            title: "JVM & Memory Model".into(),
             layers: vec![PlacementLayer::CoreSde, PlacementLayer::ProductSde],
             mastery_pct: 54,
             key_points: vec![
-                "Heap (Young Eden/Survivor, Old Gen), Stack frames, Metaspace, G1GC.".into(),
-                "volatile guarantees visibility, NOT atomicity — use AtomicInteger or synchronized.".into(),
-                "ExecutorService, CompletableFuture, ConcurrentHashMap striping/CAS.".into(),
+                "Heap (Young Eden/Survivor, Old Gen), Stack frames, Metaspace, PC register, native method stack.".into(),
+                "ClassLoader delegation hierarchy: Bootstrap -> Platform -> Application.".into(),
+                "GC roots, mark-and-sweep, generational hypothesis, G1GC & ZGC low-pause tuning.".into(),
             ],
             flashcards: vec![
-                ("How does HashMap handle collisions in Java 8+?".into(), "Linked list bucket converts to a balanced Red-Black Tree when bucket size >= 8 and table capacity >= 64.".into()),
+                ("Stack vs Heap in JVM?".into(), "Stack stores thread-local frames/primitives/references (LIFO); Heap stores objects shared across threads and managed by GC.".into()),
+                ("What causes OutOfMemoryError vs StackOverflowError?".into(), "OOM when Heap/Metaspace cannot allocate; StackOverflow when deep/infinite recursion exhausts thread stack.".into()),
+            ],
+        },
+        CsModule {
+            id: "cs-concurrency".into(),
+            title: "Concurrency & Threads".into(),
+            layers: vec![PlacementLayer::CoreSde, PlacementLayer::ProductSde],
+            mastery_pct: 48,
+            key_points: vec![
+                "volatile guarantees happens-before visibility, NOT atomicity — use AtomicInteger or synchronized.".into(),
+                "ExecutorService thread pools, CompletableFuture async pipelines, ForkJoinPool.".into(),
+                "Deadlock prevention: lock ordering, tryLock timeout, ReentrantLock & Semaphore.".into(),
+            ],
+            flashcards: vec![
                 ("Does volatile prevent race conditions on count++?".into(), "No — count++ is read-modify-write (non-atomic). Use AtomicInteger or locks.".into()),
+                ("ConcurrentHashMap vs Collections.synchronizedMap?".into(), "ConcurrentHashMap locks only affected bins / uses CAS (high concurrency); synchronizedMap locks the entire map.".into()),
             ],
         },
         CsModule {
@@ -872,18 +903,78 @@ fn seed_cs_modules() -> Vec<CsModule> {
             ],
         },
         CsModule {
+            id: "cs-os".into(),
+            title: "OS Fundamentals".into(),
+            layers: vec![PlacementLayer::ServiceMnc, PlacementLayer::CoreSde, PlacementLayer::ProductSde],
+            mastery_pct: 62,
+            key_points: vec![
+                "Process (isolated address space) vs Thread (shared heap, own stack/registers).".into(),
+                "Deadlock 4 Coffman conditions: Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait.".into(),
+                "Virtual memory, paging, TLB cache, page faults, thrashing, CPU scheduling (RR, SJF, CFS).".into(),
+            ],
+            flashcards: vec![
+                ("Mutex vs Semaphore?".into(), "Mutex enforces exclusive ownership (binary, same thread unlocks); Semaphore is a signaling counter for N permits.".into()),
+                ("What is thrashing?".into(), "Excessive paging where the OS spends more time swapping pages between disk and RAM than executing instructions.".into()),
+            ],
+        },
+        CsModule {
             id: "cs-os-net".into(),
-            title: "OS, Networks & REST APIs".into(),
+            title: "Computer Networks".into(),
             layers: vec![PlacementLayer::ServiceMnc, PlacementLayer::CoreSde, PlacementLayer::ProductSde],
             mastery_pct: 60,
             key_points: vec![
-                "Process vs Thread, deadlock 4 Coffman conditions, virtual memory & paging.".into(),
-                "TCP 3-way handshake, HTTP/1.1 vs HTTP/2 vs HTTP/3, idempotent REST methods.".into(),
+                "OSI 7 layers vs TCP/IP 4 layers; DNS resolution, ARP, DHCP, NAT basics.".into(),
+                "TCP 3-way handshake, flow/congestion control vs UDP low-latency datagrams.".into(),
+                "TLS 1.3 handshake, asymmetric key exchange -> symmetric session encryption, HTTP/2 multiplexing & HTTP/3 QUIC.".into(),
+            ],
+            flashcards: vec![
+                ("TCP vs UDP — when to choose each?".into(), "TCP for reliable ordered delivery (HTTP, SSH, DB); UDP for real-time low-latency streams (WebRTC, DNS, gaming).".into()),
+                ("What happens when you type a URL in the browser?".into(), "DNS lookup -> TCP handshake -> TLS handshake -> HTTP request -> Server response -> Browser parse & render.".into()),
+            ],
+        },
+        CsModule {
+            id: "cs-rest-spring".into(),
+            title: "REST APIs & Spring Basics".into(),
+            layers: vec![PlacementLayer::CoreSde, PlacementLayer::ProductSde],
+            mastery_pct: 58,
+            key_points: vec![
+                "Stateless REST resources, pagination (cursor vs offset), idempotency keys, rate limiting (token bucket).".into(),
                 "Status codes: 200, 201, 204, 304, 400, 401, 403, 404, 409, 429, 500.".into(),
+                "Spring IoC/DI, bean scopes, @RestController, @Transactional propagation & AOP proxies.".into(),
             ],
             flashcards: vec![
                 ("401 Unauthorized vs 403 Forbidden?".into(), "401 means unauthenticated (missing/invalid credentials); 403 means authenticated but lacking permission.".into()),
                 ("PUT vs PATCH?".into(), "PUT replaces the entire resource idempotently; PATCH applies a partial update.".into()),
+            ],
+        },
+        CsModule {
+            id: "cs-git".into(),
+            title: "Git & Dev Workflows".into(),
+            layers: vec![PlacementLayer::ServiceMnc, PlacementLayer::CoreSde],
+            mastery_pct: 79,
+            key_points: vec![
+                "git fetch vs pull, merge (preserves history) vs rebase (linear history, never rebase shared main).".into(),
+                "git revert (safe public undo) vs reset (--soft/--mixed/--hard), stash, cherry-pick, bisect.".into(),
+                "CI checks, semantic commits, PR code reviews, environment secrets Hygiene (.gitignore).".into(),
+            ],
+            flashcards: vec![
+                ("git reset vs git revert?".into(), "reset moves HEAD and rewrites history (local use); revert creates a new inverse commit (safe for shared branches).".into()),
+                ("When to use git rebase -i?".into(), "Before opening/merging a PR to squash WIP commits and keep feature branch history clean.".into()),
+            ],
+        },
+        CsModule {
+            id: "cs-aptitude".into(),
+            title: "Aptitude & Quant Quick-Ref".into(),
+            layers: vec![PlacementLayer::ServiceMnc],
+            mastery_pct: 71,
+            key_points: vec![
+                "Percentages, ratios, profit/loss, SI/CI, time-speed-distance (relative speed), work & pipes.".into(),
+                "Permutations & combinations, probability (Bayes basics), number system divisibility & remainders.".into(),
+                "Logical reasoning: syllogisms, seating arrangements, blood relations, data interpretation speed drills.".into(),
+            ],
+            flashcards: vec![
+                ("Relative speed for trains in same vs opposite direction?".into(), "Same direction: |v1 - v2|; Opposite direction: v1 + v2. Distance = sum of lengths when passing.".into()),
+                ("nCr vs nPr?".into(), "nPr counts ordered arrangements (n!/(n-r)!); nCr counts unordered selections (n!/(r!(n-r)!)).".into()),
             ],
         },
     ]

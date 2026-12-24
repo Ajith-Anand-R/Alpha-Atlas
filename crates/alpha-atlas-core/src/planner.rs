@@ -23,6 +23,7 @@ pub fn generate_daily_plan(
     let mut spent = 0_u32;
     let mut tasks = Vec::new();
     let mut order = 0_u32;
+    let mut scheduled_problems = std::collections::HashSet::<String>::new();
 
     let mut push_task = |id: String,
                          title: String,
@@ -31,7 +32,7 @@ pub fn generate_daily_plan(
                          duration_min: u32,
                          reason: String,
                          target_view: &str| {
-        if spent + duration_min <= budget + 15 || tasks.is_empty() {
+        if spent + duration_min <= budget || tasks.is_empty() {
             spent += duration_min;
             order += 1;
             tasks.push(StudyTask {
@@ -78,6 +79,7 @@ pub fn generate_daily_plan(
         } else {
             format!("Due today · pattern: {}", card.pattern)
         };
+        scheduled_problems.insert(card.problem_id.clone());
         push_task(
             format!("task-recall-{}", card.id),
             format!("Recall: {}", card.title),
@@ -112,12 +114,13 @@ pub fn generate_daily_plan(
         );
     }
 
-    // 3. New or weak problems for active layers.
+    // 3. New or weak problems NOT already scheduled for Recall today.
     let mut practice: Vec<_> = state
         .problems
         .iter()
         .filter(|p| {
-            matches!(p.status, ProblemStatus::Todo | ProblemStatus::Review)
+            !scheduled_problems.contains(&p.id)
+                && matches!(p.status, ProblemStatus::Todo | ProblemStatus::Review)
                 && p.layers.iter().any(|l| active_layers.contains(l))
         })
         .collect();

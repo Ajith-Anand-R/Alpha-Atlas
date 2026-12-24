@@ -1,337 +1,455 @@
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
-  BrainCircuit,
-  CalendarClock,
-  Check,
-  Code2,
-  FileText,
-  Flame,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUpRight, Check, Flame, Play, RefreshCw } from "lucide-react";
+import { useMemo } from "react";
+import { BlockProgress, DifficultyDot } from "../components/SharedUI";
 import { cn } from "../lib/api";
+import type { StudySessionMode } from "../components/StudyMode";
 import {
-  LAYER_META,
   STUDY_MODES,
+  type FocusTarget,
+  type Problem,
   type SnapshotPayload,
   type StudyMode,
   type ViewId,
 } from "../types";
-import { LayerBadge, ProgressRing, StageBadge } from "../components/SharedUI";
 
 interface TodayViewProps {
   data: SnapshotPayload;
-  onNavigate: (view: ViewId) => void;
+  onNavigate: (view: ViewId, target?: Omit<FocusTarget, "nonce">) => void;
   onToggleTask: (taskId: string) => void;
-  onReorderTask: (taskId: string, dir: "up" | "down") => void;
+  onRegeneratePlan: () => void;
   onChangeMode: (mode: StudyMode, mins: number) => void;
+  onStartStudy: (problemIds: string[], mode?: StudySessionMode) => void;
 }
 
 export function TodayView({
   data,
   onNavigate,
   onToggleTask,
-  onReorderTask,
+  onRegeneratePlan,
   onChangeMode,
+  onStartStudy,
 }: TodayViewProps) {
   const { state, analytics } = data;
-  const tasks = [...state.daily_plan].sort((a, b) => a.order - b.order);
+  const { daily_plan, problems, recall_cards, dsa_nodes, settings, applications } = state;
+
+  const tasks = useMemo(() => [...daily_plan].sort((a, b) => a.order - b.order), [daily_plan]);
+  const recallTasks = tasks.filter((t) => t.kind === "recall");
+  const practiceTasks = tasks.filter((t) => t.kind === "practice");
+  const placementTasks = tasks.filter((t) => t.kind === "placement");
+  const csTasks = tasks.filter((t) => t.kind === "fundamentals");
+
+  // Deduplicate problem IDs across the ordered session queue for immersive Study Mode.
+  const sessionProblemIds = useMemo(() => {
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    const push = (id: string | undefined) => {
+      if (id && !seen.has(id)) { seen.add(id); ids.push(id); }
+    };
+    for (const t of recallTasks) {
+      if (t.id.startsWith("task-recall-")) {
+        const cid = t.id.slice("task-recall-".length);
+        push(recall_cards.find((c) => c.id === cid)?.problem_id);
+      }
+    }
+    for (const t of practiceTasks) {
+      if (t.id.startsWith("task-prob-")) {
+        push(t.id.slice("task-prob-".length));
+      }
+    }
+    return ids.length ? ids : problems.slice(0, 3).map((p) => p.id);
+  }, [recallTasks, practiceTasks, recall_cards, problems]);
+
+  const activeTopic = useMemo(
+    () =>
+      dsa_nodes.find((n) => n.status === "in_progress") ??
+      dsa_nodes.find((n) => n.status === "ready") ??
+      dsa_nodes[0],
+    [dsa_nodes]
+  );
+
+  const solvedPct = analytics.total_problems > 0
+    ? Math.round((analytics.unique_solved / analytics.total_problems) * 100)
+    : 0;
   const doneCount = tasks.filter((t) => t.completed).length;
-  const doneMins = tasks.filter((t) => t.completed).reduce((acc, t) => acc + t.duration_min, 0);
-  const totalMins = tasks.reduce((acc, t) => acc + t.duration_min, 0);
-  const pct = totalMins > 0 ? Math.round((doneMins / totalMins) * 100) : 0;
+  const totalPlannedMins = tasks.reduce((a, t) => a + t.duration_min, 0);
+  const allDone = tasks.length > 0 && doneCount === tasks.length;
 
-  const overdueCards = state.recall_cards
-    .filter((c) => c.overdue_days >= 0)
-    .sort((a, b) => b.overdue_days - a.overdue_days);
+  // Surface ONLY genuinely urgent career deadlines (<= 4 days away) in Study mode.
+  const urgentDeadline = useMemo(() => {
+    const now = new Date();
+    return applications
+      .filter((a) => a.deadline && a.stage !== "rejected")
+      .map((a) => {
+        const diff = Math.ceil((new Date(`${a.deadline}T23:59:59`).getTime() - now.getTime()) / 86400000);
+        return { app: a, days: diff };
+      })
+      .filter((x) => x.days >= 0 && x.days <= 4)
+      .sort((a, b) => a.days - b.days)[0] ?? null;
+  }, [applications]);
 
-  const upcomingApps = state.applications
-    .filter((a) => a.deadline && a.stage !== "rejected")
-    .sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""))
-    .slice(0, 4);
+  const dateHeader = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      })
+        .format(new Date())
+        .toUpperCase(),
+    []
+  );
+
+  const resolveProblem = (taskId: string): Problem | undefined => {
+    if (taskId.startsWith("task-recall-")) {
+      const card = recall_cards.find((c) => c.id === taskId.slice("task-recall-".length));
+      return card ? problems.find((p) => p.id === card.problem_id) : undefined;
+    }
+    if (taskId.startsWith("task-prob-")) {
+      return problems.find((p) => p.id === taskId.slice("task-prob-".length));
+    }
+    return undefined;
+  };
 
   return (
-    <div className="space-y-4">
-      {/* Hero Bento Row */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="glass-panel bento-card relative overflow-hidden rounded-2xl p-6 xl:col-span-8">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-20 h-44 w-44 rounded-full bg-cyan-500/15 blur-3xl" />
-
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-[11px] font-medium text-indigo-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Adaptive Daily Engine · {state.settings.active_layers.map((l) => LAYER_META[l].short).join(" + ")}</span>
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight">
-                Welcome back, <span className="gradient-text">{state.settings.user_name}</span>
-              </h1>
-              <p className="max-w-lg text-sm text-[var(--text-secondary)]">
-                {overdueCards.length > 0
-                  ? `${overdueCards.length} recall cards need attention before new hard problems. Stay consistent across your active layers.`
-                  : "Recall queue is clear! Focus on advancing your DSA patterns and upcoming company checklists."}
-              </p>
-
-              {/* Study Mode Selector */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                {STUDY_MODES.slice(0, 5).map((m) => {
-                  const active = state.settings.study_mode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => onChangeMode(m.id, m.mins)}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium transition",
-                        active
-                          ? "gradient-accent border-transparent text-white shadow-md shadow-indigo-500/25"
-                          : "border-[var(--glass-border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      )}
-                    >
-                      {m.label} <span className="opacity-70">({m.mins}m)</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-5">
-              <ProgressRing value={pct} size={96} stroke={8} label={`${doneMins}/${totalMins}m`} />
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-400">
-                  <Flame className="h-4 w-4" />
-                  <span>{state.settings.streak_days} day streak</span>
-                </div>
-                <div className="text-xs text-[var(--text-secondary)]">
-                  {doneCount} / {tasks.length} tasks done
-                </div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  Target: {state.settings.daily_target_minutes} min
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Due Recall Spotlight */}
-        <div className="glass-panel bento-card flex flex-col justify-between rounded-2xl p-5 xl:col-span-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
-                <BrainCircuit className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold">Adaptive Recall</div>
-                <div className="text-[11px] text-[var(--text-muted)]">Avg retention {analytics.avg_retention_pct}%</div>
-              </div>
-            </div>
-            <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-rose-400">
-              {overdueCards.length} due
-            </span>
-          </div>
-
-          <div className="my-4 space-y-2">
-            {overdueCards.slice(0, 2).map((card) => (
-              <div key={card.id} className="glass-subtle flex items-center justify-between rounded-xl px-3 py-2">
-                <div className="min-w-0 pr-2">
-                  <div className="truncate text-xs font-medium">{card.title}</div>
-                  <div className="text-[10px] text-[var(--text-muted)]">
-                    {card.pattern} · {Math.round(card.retrievability * 100)}% R
-                  </div>
-                </div>
-                <span className="shrink-0 font-mono text-[10px] font-semibold text-rose-400">
-                  {card.overdue_days > 0 ? `+${card.overdue_days}d` : "Today"}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate("recall")}
-            className="gradient-accent flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:brightness-110"
-          >
-            <span>Start Hidden-Solution Recall</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+    <div className="mx-auto w-full max-w-[920px] px-4 py-8 sm:px-8 sm:py-12">
+      {/* Top Meta Line */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold tracking-[0.07em] text-[var(--text-muted)]">
+        <span>{dateHeader} · PLACEMENT PREPARATION</span>
+        <span className="num inline-flex items-center gap-1.5 font-mono" style={{ color: settings.streak_days > 0 ? "var(--accent)" : "var(--text-muted)" }}>
+          <Flame className="h-3.5 w-3.5" />
+          {settings.streak_days} DAY STREAK
+        </span>
       </div>
 
-      {/* Main Bento Body */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Daily Explainable Plan */}
-        <div className="glass-panel bento-card rounded-2xl p-5 xl:col-span-8">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Today&apos;s Explainable Plan</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Every task explains why the Rust planner selected it. Reorder or complete anytime.
-              </p>
+      {/* Mission Statement */}
+      <section className="pt-6 pb-8">
+        <h1 className="text-[32px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[40px]">
+          {allDone
+            ? "Session complete."
+            : activeTopic
+              ? `Master ${activeTopic.title}.`
+              : "Focus on today's sequence."}
+        </h1>
+        <p className="mt-2.5 max-w-2xl text-[16px] leading-relaxed text-[var(--text-secondary)]">
+          {allDone
+            ? "All scheduled items are done. Rest well or open the DSA Sheet to push ahead."
+            : activeTopic?.subtitle
+              ? `${activeTopic.theory}`
+              : "Complete warm-up recall first, then move into focused practice and challenge problems."}
+        </p>
+
+        {/* Segmented Progress Block Bar */}
+        <div className="mt-7 flex items-center gap-4">
+          <BlockProgress value={solvedPct} segments={30} color="var(--accent)" />
+          <span className="num shrink-0 font-mono text-[13.5px] font-semibold text-[var(--text-primary)]">
+            {analytics.unique_solved} / {analytics.total_problems}
+          </span>
+        </div>
+
+        {/* Dominant Action + Study Time */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onStartStudy(sessionProblemIds, recallTasks.some((t) => !t.completed) ? "blind" : "practice")}
+              className="btn-primary h-11 px-6 text-[14.5px]"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              <span>{doneCount > 0 && !allDone ? "Continue Study Session" : "Start Study Session"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRegeneratePlan}
+              title="Regenerate plan"
+              className="btn-ghost h-11 px-3 text-[13px]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
+            <span className="num font-mono">
+              {totalPlannedMins} / {settings.daily_target_minutes} min
+            </span>
+            <select
+              value={settings.study_mode}
+              onChange={(e) => {
+                const mode = STUDY_MODES.find((m) => m.id === e.target.value);
+                if (mode) onChangeMode(mode.id, mode.mins);
+              }}
+              aria-label="Study mode"
+              className="input-field h-8 px-2 text-[12px]"
+            >
+              {STUDY_MODES.map((m) => (
+                <option key={m.id} value={m.id}>{m.label} ({m.mins}m)</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Urgent Career Alert (ONLY if deadline <= 4 days) */}
+        {urgentDeadline && (
+          <button
+            type="button"
+            onClick={() => onNavigate("board", { view: "board", entityId: urgentDeadline.app.id })}
+            className="mt-5 flex w-full items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2 text-left text-[13px] row-interactive"
+          >
+            <span className="text-[var(--text-secondary)]">
+              <strong style={{ color: "var(--warning)" }}>Upcoming:</strong>{" "}
+              {urgentDeadline.app.company} ({urgentDeadline.app.role}) in{" "}
+              <span className="num font-mono">{urgentDeadline.days === 0 ? "today" : `${urgentDeadline.days}d`}</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+          </button>
+        )}
+      </section>
+
+      {/* 01 WARM UP · ACTIVE RECALL */}
+      {recallTasks.length > 0 && (
+        <section className="divider-t py-6">
+          <div className="mb-3 flex items-baseline justify-between">
+            <div className="flex items-baseline gap-3">
+              <span className="num font-mono text-[12px] font-semibold" style={{ color: "var(--recall)" }}>01</span>
+              <h2 className="text-[12.5px] font-semibold tracking-[0.08em] text-[var(--text-secondary)]">
+                WARM UP · ACTIVE RECALL
+              </h2>
             </div>
-            <span className="rounded-full border border-[var(--glass-border)] bg-[var(--surface-subtle)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
-              {totalMins} min planned
+            <span className="num font-mono text-[12.5px] text-[var(--text-muted)]">
+              {recallTasks.filter((t) => t.completed).length}/{recallTasks.length}
             </span>
           </div>
 
-          <div className="space-y-2.5">
-            {tasks.map((task, idx) => (
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {recallTasks.map((task) => {
+              const prob = resolveProblem(task.id);
+              return (
+                <div
+                  key={task.id}
+                  className={cn("row-interactive group flex min-h-[52px] items-center gap-4 rounded-md px-2 py-2", task.completed && "opacity-50")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleTask(task.id)}
+                    aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
+                    className={cn(
+                      "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition",
+                      task.completed ? "border-[var(--success)] bg-[var(--success)] text-[#0B0D10]" : "border-[var(--border-strong)] hover:border-[var(--accent)]"
+                    )}
+                  >
+                    {task.completed && <Check className="h-3 w-3 stroke-[3]" />}
+                  </button>
+
+                  <span className="num w-10 shrink-0 font-mono text-[13px] text-[var(--text-muted)]">
+                    {prob ? prob.leetcode_num : "RC"}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => prob ? onStartStudy([prob.id, ...sessionProblemIds.filter((id) => id !== prob.id)], "blind") : onNavigate("recall")}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className={cn("truncate text-[15px] font-medium text-[var(--text-primary)]", task.completed && "line-through")}>
+                      {prob ? prob.title : task.title.replace(/^Recall:\s*/, "")}
+                    </div>
+                  </button>
+
+                  <div className="hidden shrink-0 sm:block">
+                    {prob ? <DifficultyDot difficulty={prob.difficulty} /> : <span className="num font-mono text-[12px] text-[var(--text-muted)]">{task.duration_min}m</span>}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => prob ? onStartStudy([prob.id], "blind") : onNavigate("recall")}
+                    aria-label="Start recall"
+                    className="text-[var(--text-muted)] transition group-hover:text-[var(--accent)]"
+                  >
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 02 TODAY'S PRACTICE */}
+      {practiceTasks.length > 0 && (
+        <section className="divider-t py-6">
+          <div className="mb-3 flex items-baseline justify-between">
+            <div className="flex items-baseline gap-3">
+              <span className="num font-mono text-[12px] font-semibold" style={{ color: "var(--accent)" }}>
+                {recallTasks.length > 0 ? "02" : "01"}
+              </span>
+              <h2 className="text-[12.5px] font-semibold tracking-[0.08em] text-[var(--text-secondary)]">
+                TODAY&apos;S PRACTICE
+              </h2>
+            </div>
+            <span className="num font-mono text-[12.5px] text-[var(--text-muted)]">
+              {practiceTasks.filter((t) => t.completed).length}/{practiceTasks.length}
+            </span>
+          </div>
+
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {practiceTasks.map((task) => {
+              const prob = resolveProblem(task.id);
+              return (
+                <div
+                  key={task.id}
+                  className={cn("row-interactive group flex min-h-[52px] items-center gap-4 rounded-md px-2 py-2", task.completed && "opacity-50")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleTask(task.id)}
+                    aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
+                    className={cn(
+                      "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition",
+                      task.completed ? "border-[var(--success)] bg-[var(--success)] text-[#0B0D10]" : "border-[var(--border-strong)] hover:border-[var(--accent)]"
+                    )}
+                  >
+                    {task.completed && <Check className="h-3 w-3 stroke-[3]" />}
+                  </button>
+
+                  <span className="num w-10 shrink-0 font-mono text-[13px] text-[var(--text-muted)]">
+                    {prob ? prob.leetcode_num : "LC"}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => prob ? onStartStudy([prob.id, ...sessionProblemIds.filter((id) => id !== prob.id)], "practice") : onNavigate("problems")}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className={cn("truncate text-[15px] font-medium text-[var(--text-primary)]", task.completed && "line-through")}>
+                      {prob ? prob.title : task.title}
+                    </div>
+                  </button>
+
+                  <div className="hidden shrink-0 sm:block">
+                    {prob ? <DifficultyDot difficulty={prob.difficulty} /> : <span className="num font-mono text-[12px] text-[var(--text-muted)]">{task.duration_min}m</span>}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => prob ? onStartStudy([prob.id], "practice") : onNavigate("problems")}
+                    aria-label="Practice problem"
+                    className="text-[var(--text-muted)] transition group-hover:text-[var(--accent)]"
+                  >
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 03 CHALLENGE / INTERVIEW / CS */}
+      {(placementTasks.length > 0 || csTasks.length > 0) && (
+        <section className="divider-t py-6">
+          <div className="mb-3 flex items-baseline justify-between">
+            <div className="flex items-baseline gap-3">
+              <span className="num font-mono text-[12px] font-semibold" style={{ color: "var(--info)" }}>
+                0{(recallTasks.length > 0 ? 1 : 0) + (practiceTasks.length > 0 ? 1 : 0) + 1}
+              </span>
+              <h2 className="text-[12.5px] font-semibold tracking-[0.08em] text-[var(--text-secondary)]">
+                REVIEW &amp; FUNDAMENTALS
+              </h2>
+            </div>
+            <span className="num font-mono text-[12.5px] text-[var(--text-muted)]">
+              {[...placementTasks, ...csTasks].filter((t) => t.completed).length}/{placementTasks.length + csTasks.length}
+            </span>
+          </div>
+
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {[...csTasks, ...placementTasks].map((task) => (
               <div
                 key={task.id}
-                className={cn(
-                  "glass-subtle group flex items-center gap-3 rounded-xl p-3 transition hover:border-indigo-400/35",
-                  task.completed && "opacity-60"
-                )}
+                className={cn("row-interactive group flex min-h-[52px] items-center gap-4 rounded-md px-2 py-2", task.completed && "opacity-50")}
               >
                 <button
                   type="button"
                   onClick={() => onToggleTask(task.id)}
+                  aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
                   className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
-                    task.completed
-                      ? "border-emerald-400 bg-emerald-500 text-white"
-                      : "border-[var(--glass-border-strong)] hover:border-indigo-400"
+                    "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition",
+                    task.completed ? "border-[var(--success)] bg-[var(--success)] text-[#0B0D10]" : "border-[var(--border-strong)] hover:border-[var(--accent)]"
                   )}
                 >
-                  {task.completed && <Check className="h-3.5 w-3.5" />}
+                  {task.completed && <Check className="h-3 w-3 stroke-[3]" />}
                 </button>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn("text-sm font-medium", task.completed && "line-through")}>
-                      {task.title}
-                    </span>
-                    <LayerBadge layer={task.layer} />
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                      {task.duration_min}m
-                    </span>
+                <span className="w-10 shrink-0 font-mono text-[12px] text-[var(--text-muted)]">
+                  {task.kind === "fundamentals" ? "CS" : "INT"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(task.target_view)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className={cn("truncate text-[15px] font-medium text-[var(--text-primary)]", task.completed && "line-through")}>
+                    {task.title}
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-indigo-300/90 light:text-indigo-600">
-                    <Sparkles className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{task.reason}</span>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => onReorderTask(task.id, "up")}
-                    className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-25"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={idx === tasks.length - 1}
-                    onClick={() => onReorderTask(task.id, "down")}
-                    className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:opacity-25"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(task.target_view)}
-                    className="ml-1 rounded-lg border border-[var(--glass-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-indigo-400/40 hover:text-[var(--text-primary)]"
-                  >
-                    Open
-                  </button>
-                </div>
+                </button>
+                <span className="num hidden font-mono text-[12.5px] text-[var(--text-muted)] sm:block">
+                  {task.duration_min} min
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(task.target_view)}
+                  aria-label="Open"
+                  className="text-[var(--text-muted)] transition group-hover:text-[var(--accent)]"
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                </button>
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* YOUR JOURNEY — Horizontal Progression Trail */}
+      <section className="divider-t py-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-[12.5px] font-semibold tracking-[0.08em] text-[var(--text-muted)]">
+            YOUR JOURNEY
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate("roadmap")}
+            className="text-[12.5px] font-medium text-[var(--accent)] hover:underline"
+          >
+            Full roadmap →
+          </button>
         </div>
 
-        {/* Right Column: Layer Readiness + Deadlines + Quick Actions */}
-        <div className="space-y-4 xl:col-span-4">
-          <div className="glass-panel bento-card rounded-2xl p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Layer Readiness</h2>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[14px]">
+          {dsa_nodes.map((node, i) => {
+            const label = node.title.split(" ")[0];
+            const isCurrent = node.id === activeTopic?.id;
+            const isDone = node.status === "mastered";
+            return (
               <button
+                key={node.id}
                 type="button"
-                onClick={() => onNavigate("analytics")}
-                className="text-[11px] text-indigo-400 hover:underline"
+                onClick={() => onNavigate("roadmap", { view: "roadmap", entityId: node.id })}
+                className={cn(
+                  "inline-flex items-center gap-1.5 transition hover:text-[var(--text-primary)]",
+                  isCurrent ? "font-semibold text-[var(--text-primary)]" : isDone ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"
+                )}
               >
-                Breakdown
+                {isDone ? (
+                  <span style={{ color: "var(--success)" }}>✓</span>
+                ) : isCurrent ? (
+                  <span style={{ color: "var(--accent)" }}>●</span>
+                ) : i > 0 ? (
+                  <span className="text-[var(--text-muted)]">→</span>
+                ) : null}
+                <span>{label}</span>
               </button>
-            </div>
-            <div className="space-y-3">
-              {analytics.layer_readiness.map((lr) => {
-                const meta = LAYER_META[lr.layer];
-                return (
-                  <div key={lr.layer} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 font-medium">
-                        <LayerBadge layer={lr.layer} />
-                        <span>{meta.label}</span>
-                      </span>
-                      <span className="font-mono font-semibold">{lr.overall_score}%</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="gradient-accent h-full rounded-full transition-all"
-                        style={{ width: `${lr.overall_score}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
-                      <span>{lr.solved_count}/{lr.total_count} solved</span>
-                      <span>{lr.independence_score}% independent</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="glass-panel bento-card rounded-2xl p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-cyan-400" />
-              <h2 className="text-sm font-semibold">Upcoming Drives</h2>
-            </div>
-            <div className="space-y-2">
-              {upcomingApps.map((app) => (
-                <button
-                  key={app.id}
-                  type="button"
-                  onClick={() => onNavigate("board")}
-                  className="glass-subtle flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:border-cyan-400/35"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="truncate text-xs font-semibold">{app.company}</div>
-                    <div className="truncate text-[10px] text-[var(--text-muted)]">{app.role}</div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <StageBadge stage={app.stage} />
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{app.deadline}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate("java")}
-              className="glass-panel bento-card flex flex-col items-start gap-2 rounded-2xl p-4 text-left"
-            >
-              <Code2 className="h-4 w-4 text-cyan-400" />
-              <span className="text-xs font-semibold">Java Studio</span>
-              <span className="text-[10px] text-[var(--text-muted)]">Run with JDK 21</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("resumes")}
-              className="glass-panel bento-card flex flex-col items-start gap-2 rounded-2xl p-4 text-left"
-            >
-              <FileText className="h-4 w-4 text-violet-400" />
-              <span className="text-xs font-semibold">Resume Vault</span>
-              <span className="text-[10px] text-[var(--text-muted)]">{state.resume_docs.length} documents</span>
-            </button>
-          </div>
+            );
+          })}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

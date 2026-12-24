@@ -17,5 +17,16 @@ export default defineConfig({
     target: "es2022",
     minify: "esbuild",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "framer-motion"],
+          charts: ["recharts"],
+          flow: ["@xyflow/react"],
+          editor: ["@uiw/react-codemirror", "@codemirror/lang-java", "@codemirror/theme-one-dark"],
+          markdown: ["react-markdown", "remark-gfm"],
+        },
+      },
+    },
   },
 });

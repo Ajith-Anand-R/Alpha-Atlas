@@ -8,6 +8,7 @@ export type DsaNodeStatus = "locked" | "ready" | "in_progress" | "mastered";
 export type ApplicationStage = "saved" | "applied" | "assessment" | "interview" | "offer" | "rejected";
 export type ThemeMode = "dark" | "light";
 export type StudyTaskKind = "recall" | "practice" | "fundamentals" | "placement";
+export type PlatformKind = "desktop" | "mobile";
 
 export type ViewId =
   | "today"
@@ -20,6 +21,19 @@ export type ViewId =
   | "notes"
   | "analytics"
   | "settings";
+
+export interface FocusTarget {
+  view: ViewId;
+  entityId?: string;
+  action?: "new" | "log";
+  nonce: number;
+}
+
+export interface ToastItem {
+  id: string;
+  message: string;
+  kind: "info" | "success" | "warning" | "error";
+}
 
 export interface AttemptLog {
   id: string;
@@ -281,6 +295,13 @@ export interface SnapshotPayload {
   analytics: AnalyticsSummary;
   snapshot_path: string;
   jdk: JdkStatus;
+  platform: PlatformKind;
+}
+
+export interface ImportResumePayload {
+  payload: SnapshotPayload;
+  duplicate_hash: boolean;
+  imported_id: string;
 }
 
 export const LAYER_META: Record<
@@ -291,19 +312,19 @@ export const LAYER_META: Record<
     short: "L1",
     label: "Service & MNC",
     desc: "TCS Digital/Prime, Infosys SP, Cognizant, Accenture",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-400/25 light:text-sky-700",
+    badgeClass: "border-[var(--border-default)] text-[var(--text-secondary)]",
   },
   core_sde: {
     short: "L2",
     label: "Core SDE / Java",
     desc: "Zoho, Freshworks, Backend Java & Startups",
-    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-400/25",
+    badgeClass: "border-[var(--accent-border)] text-[var(--accent)]",
   },
   product_sde: {
     short: "L3",
     label: "Product SDE-1",
     desc: "Amazon, Atlassian, Razorpay, Swiggy",
-    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-400/25",
+    badgeClass: "border-[var(--border-strong)] text-[var(--text-primary)]",
   },
 };
 
