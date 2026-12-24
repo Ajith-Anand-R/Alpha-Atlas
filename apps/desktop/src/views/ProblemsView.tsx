@@ -41,7 +41,7 @@ interface ProblemsViewProps {
   data: SnapshotPayload;
   isMobile: boolean;
   focusTarget: FocusTarget | null;
-  onNavigate: (view: ViewId) => void;
+  onNavigate: (view: ViewId, target?: Omit<FocusTarget, "nonce">) => void;
   onLogAttempt: (payload: {
     problemId: string; durationMin: number; hintsUsed: number; confidence: number;
     source: AttemptSource; note: string; status: ProblemStatus;
@@ -506,6 +506,13 @@ export function ProblemsView({
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("workout", { view: "workout", entityId: String(activeProblem.leetcode_num) })}
+                    className="btn-primary h-8 px-3"
+                  >
+                    <Code2 className="h-3.5 w-3.5" /> LC Workout
+                  </button>
                   <a href={activeProblem.url} target="_blank" rel="noreferrer" className="btn-secondary h-8 px-3">LeetCode <ExternalLink className="h-3 w-3" /></a>
                   <button type="button" disabled={Boolean(activeRecall)} onClick={() => void onAddToRecall(activeProblem.id, activeProblem.topics[0] ?? "DSA")} className="btn-secondary h-8 px-3">
                     <BrainCircuit className="h-3.5 w-3.5" /> {activeRecall ? "In Revision" : "Add to Revision"}

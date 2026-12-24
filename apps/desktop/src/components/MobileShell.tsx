@@ -43,6 +43,7 @@ export function MobileTopBar({
   const labels: Record<ViewId, string> = {
     today: "Today",
     problems: "DSA Sheet",
+    workout: "LC Workout",
     roadmap: "Roadmap",
     recall: "Revision",
     java: "Java & CS",
@@ -123,7 +124,7 @@ export function MobileBottomNav({
     { id: "recall", label: "Recall", icon: BrainCircuit, active: activeView === "recall", badge: overdueRecall, onTap: () => onSelect("recall") },
   ];
 
-  const moreActive = ["roadmap", "java", "notes", "analytics", "board", "resumes", "settings"].includes(activeView);
+  const moreActive = ["workout", "roadmap", "java", "notes", "analytics", "board", "resumes", "settings"].includes(activeView);
 
   return (
     <>
@@ -202,6 +203,7 @@ export function MobileBottomNav({
             </div>
             <div className="mb-4 grid grid-cols-2 gap-1.5">
               {[
+                { id: "workout" as ViewId, label: "LC Workout", icon: Code2 },
                 { id: "roadmap" as ViewId, label: "Roadmap", icon: GitBranch },
                 { id: "java" as ViewId, label: "Java & CS", icon: Code2 },
                 { id: "notes" as ViewId, label: "Notes", icon: BookOpen },

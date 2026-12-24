@@ -434,6 +434,195 @@ input[type="range"] { accent-color: var(--accent); cursor: pointer; }
 .alpha-md blockquote { border-left: 2px solid var(--accent); padding-left: 0.9rem; color: var(--text-secondary); margin: 0.65rem 0; }
 .alpha-md input[type="checkbox"] { accent-color: var(--accent); margin-right: 0.4rem; }
 
+/* ============================================================================
+   LC Workout — Authentic LeetCode Dark Workspace Styling
+   ============================================================================ */
+.lc-shell {
+  background-color: #111111;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+  background-size: 137px 137px, 211px 211px, 317px 317px;
+  background-position: 0 0, 53px 79px, 113px 29px;
+  color: #eff1f6;
+}
+
+.lc-panel {
+  background: rgba(34, 34, 34, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.lc-panel-header {
+  background: rgba(51, 51, 51, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.lc-content {
+  color: rgba(239, 241, 246, 0.9);
+  font-size: 14px;
+  line-height: 1.65;
+  word-wrap: break-word;
+}
+
+.lc-content p {
+  margin: 0.75rem 0;
+}
+
+.lc-content p:first-child {
+  margin-top: 0;
+}
+
+.lc-content strong,
+.lc-content b {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.lc-content code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 5px;
+  padding: 0.08rem 0.36rem;
+  color: rgba(239, 241, 246, 0.94);
+}
+
+.lc-content pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0;
+  padding: 0.15rem 0 0.15rem 0.95rem;
+  margin: 0.65rem 0 1rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: rgba(239, 241, 246, 0.68);
+}
+
+.lc-content pre strong,
+.lc-content pre b {
+  color: #eff1f6;
+  font-weight: 600;
+}
+
+.lc-content pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+
+.lc-content .example-io {
+  color: rgba(239, 241, 246, 0.78);
+}
+
+.lc-content .example-block {
+  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  padding-left: 0.95rem;
+  margin: 0.65rem 0 1rem;
+}
+
+.lc-content ul,
+.lc-content ol {
+  margin: 0.65rem 0 0.9rem 1.3rem;
+  padding: 0;
+  list-style-type: disc;
+}
+
+.lc-content ol {
+  list-style-type: decimal;
+}
+
+.lc-content li {
+  margin: 0.55rem 0;
+  color: rgba(239, 241, 246, 0.85);
+}
+
+.lc-content sup {
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.lc-content sub {
+  font-size: 0.72em;
+  vertical-align: sub;
+  line-height: 0;
+}
+
+.lc-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 0.75rem 0;
+  background: #ffffff;
+  padding: 4px;
+}
+
+.lc-content a {
+  color: #2f81f7;
+  text-decoration: underline;
+}
+
+.lc-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 13px;
+}
+
+.lc-content th,
+.lc-content td {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0.4rem 0.65rem;
+  text-align: left;
+}
+
+.lc-editor .cm-editor {
+  background: transparent !important;
+  height: 100% !important;
+  font-family: var(--font-mono) !important;
+}
+
+.lc-editor .cm-scroller {
+  font-family: var(--font-mono) !important;
+  line-height: 1.55 !important;
+}
+
+.lc-editor .cm-gutters {
+  background: transparent !important;
+  border-right: 0 !important;
+  color: rgba(239, 241, 246, 0.38) !important;
+  padding-left: 4px;
+  padding-right: 8px;
+}
+
+.lc-editor .cm-activeLine {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.lc-editor .cm-activeLineGutter {
+  background: transparent !important;
+  color: rgba(239, 241, 246, 0.85) !important;
+}
+
+.lc-editor .cm-cursor {
+  border-left-color: #eff1f6 !important;
+}
+
+.lc-editor .cm-selectionBackground,
+.lc-editor ::selection {
+  background: rgba(38, 79, 120, 0.72) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

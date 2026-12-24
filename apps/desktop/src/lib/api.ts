@@ -7,6 +7,13 @@ import type {
   ImportResumePayload,
   IntervalPreview,
   JavaRunResult,
+  LcCatalogListResponse,
+  LcCatalogNeighbor,
+  LcCatalogStats,
+  LcCatalogTag,
+  LcCloudProblemGz,
+  LcProblemDetail,
+  LcRunResponse,
   PlacementLayer,
   ProblemStatus,
   RecallRating,
@@ -139,6 +146,36 @@ export const api = {
     tauri()
       ? invoke<JavaRunResult>("run_java_code", { code, stdinData })
       : previewBackend.runJavaCode(code, stdinData),
+  fetchLeetCodeProblem: (query: string, forceRefresh = false): Promise<LcProblemDetail> =>
+    tauri()
+      ? invoke<LcProblemDetail>("fetch_leetcode_problem", { query, forceRefresh })
+      : Promise.reject(new Error("Live LeetCode fetch requires the desktop Tauri runtime.")),
+  runLeetCodeJava: (
+    code: string,
+    metaData: string,
+    testCases: string[],
+    expectedOutputs: string[]
+  ): Promise<LcRunResponse> =>
+    tauri()
+      ? invoke<LcRunResponse>("run_leetcode_java", { code, metaData, testCases, expectedOutputs })
+      : Promise.reject(new Error("Local JDK 21 execution requires the desktop Tauri runtime.")),
+  lcCatalogStats: (): Promise<LcCatalogStats> =>
+    invoke<LcCatalogStats>("lc_catalog_stats"),
+  lcCatalogList: (params: {
+    q?: string;
+    difficulty?: string;
+    tag?: string;
+    paid?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<LcCatalogListResponse> =>
+    invoke<LcCatalogListResponse>("lc_catalog_list", params),
+  lcCatalogTags: (): Promise<LcCatalogTag[]> =>
+    invoke<LcCatalogTag[]>("lc_catalog_tags"),
+  lcCatalogNeighbor: (id: string, dir: "prev" | "next"): Promise<LcCatalogNeighbor> =>
+    invoke<LcCatalogNeighbor>("lc_catalog_neighbor", { id, dir }),
+  lcCatalogFetchProblemGz: (query: string): Promise<LcCloudProblemGz | null> =>
+    invoke<LcCloudProblemGz | null>("lc_catalog_fetch_problem_gz", { query }),
   saveJavaSnippet: (id: string, code: string, stdin: string) =>
     tauri()
       ? invoke<SnapshotPayload>("save_java_snippet", { id, code, stdin })

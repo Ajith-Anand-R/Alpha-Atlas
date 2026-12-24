@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod devices;
+mod lc_catalog;
 mod leetcode;
 mod openapi;
 mod study;
@@ -123,6 +124,17 @@ async fn serve(pool: SqlitePool) -> Result<()> {
         .route("/api/v1/career/resources", get(career_resources))
         .route("/api/v1/leetcode/summary", get(summary))
         .route("/api/v1/leetcode/profile", get(profile))
+        .route("/api/v1/leetcode/catalog/stats", get(lc_catalog::stats))
+        .route("/api/v1/leetcode/catalog/list", get(lc_catalog::list))
+        .route("/api/v1/leetcode/catalog/tags", get(lc_catalog::tags))
+        .route(
+            "/api/v1/leetcode/catalog/problem/{query}",
+            get(lc_catalog::problem),
+        )
+        .route(
+            "/api/v1/leetcode/catalog/neighbor/{id}/{dir}",
+            get(lc_catalog::neighbor),
+        )
         .route("/api/v1/study", get(study::read))
         .route("/api/v1/study/plan", axum::routing::post(study::plan))
         .route(
@@ -141,7 +153,11 @@ async fn serve(pool: SqlitePool) -> Result<()> {
             devices::authorize,
         ))
         .route("/api/v1/openapi.json", get(openapi::document))
-        .with_state(ApiState { pool, username })
+        .with_state(ApiState {
+            pool,
+            username,
+            catalog: lc_catalog::CatalogStore::default(),
+        })
         .route("/health", get(|| async { Json(json!({"ok":true})) }));
     let tls_task = if Path::new("config/lan.crt").is_file() {
         #[allow(deprecated)]
@@ -202,6 +218,7 @@ async fn shutdown() {
 struct ApiState {
     pool: SqlitePool,
     username: String,
+    catalog: lc_catalog::CatalogStore,
 }
 
 #[utoipa::path(get, path = "/api/v1/leetcode/summary", responses((status = 200, description = "Imported history statistics", body = Object)))]

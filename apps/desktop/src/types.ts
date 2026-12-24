@@ -13,6 +13,7 @@ export type PlatformKind = "desktop" | "mobile";
 export type ViewId =
   | "today"
   | "problems"
+  | "workout"
   | "roadmap"
   | "recall"
   | "java"
@@ -288,6 +289,109 @@ export interface JavaRunResult {
   exit_code: number | null;
   duration_ms: number;
   timed_out: boolean;
+}
+
+export interface LcMetaParam {
+  name: string;
+  type: string;
+}
+
+export interface LcProblemDetail {
+  question_id: string;
+  question_frontend_id: string;
+  title: string;
+  title_slug: string;
+  difficulty: string;
+  is_paid_only: boolean;
+  likes: number;
+  dislikes: number;
+  ac_rate: string;
+  total_accepted: string;
+  total_submission: string;
+  topic_tags: string[];
+  hints: string[];
+  content_html: string;
+  java_code: string;
+  sample_testcase: string;
+  example_testcases: string[];
+  expected_outputs: string[];
+  meta_data: string;
+  method_name: string;
+  params: LcMetaParam[];
+  return_type: string;
+  output_param_index: number | null;
+  from_cache: boolean;
+}
+
+export interface LcCaseResult {
+  index: number;
+  input: string;
+  expected: string;
+  output: string;
+  stdout: string;
+  error: string;
+  passed: boolean | null;
+  runtime_ms: number;
+}
+
+export interface LcRunResponse {
+  status: string;
+  success: boolean;
+  compile_error: string;
+  total_runtime_ms: number;
+  passed_count: number;
+  total_count: number;
+  cases: LcCaseResult[];
+  jdk_version: string;
+}
+
+export interface LcCatalogStats {
+  available: boolean;
+  total: number;
+  free_count: number;
+  paid_count: number;
+  updated_at: number;
+  raw_bytes: number;
+  compressed_bytes: number;
+  db_bytes: number;
+  archive_gz_bytes: number;
+  compression: string;
+}
+
+export interface LcCatalogItem {
+  frontend_id: string;
+  title_slug: string;
+  title: string;
+  difficulty: string;
+  is_paid_only: boolean;
+  topic_tags: string[];
+  ac_rate: string;
+  likes: number;
+  dislikes: number;
+  has_content: boolean;
+}
+
+export interface LcCatalogListResponse {
+  total: number;
+  offset: number;
+  limit: number;
+  items: LcCatalogItem[];
+}
+
+export interface LcCatalogTag {
+  name: string;
+  count: number;
+}
+
+export interface LcCatalogNeighbor {
+  frontend_id: string;
+  title: string;
+  difficulty: string;
+}
+
+export interface LcCloudProblemGz {
+  frontend_id: string;
+  gzip_b64: string;
 }
 
 export interface SnapshotPayload {

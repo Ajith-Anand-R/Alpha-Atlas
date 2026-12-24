@@ -20,6 +20,7 @@ export type WorkspaceMode = "study" | "career";
 export const STUDY_TABS: { id: ViewId; label: string; shortcut: string }[] = [
   { id: "today", label: "Today", shortcut: "1" },
   { id: "problems", label: "DSA Sheet", shortcut: "2" },
+  { id: "workout", label: "LC Workout", shortcut: "L" },
   { id: "roadmap", label: "Roadmap", shortcut: "3" },
   { id: "recall", label: "Revision", shortcut: "4" },
   { id: "java", label: "Java & CS", shortcut: "5" },

@@ -3,6 +3,7 @@
 #[cfg(not(mobile))]
 mod java_runner;
 mod leetcode;
+mod lc_workout;
 mod cloud_sync;
 mod cloud_vault;
 
@@ -1427,6 +1428,13 @@ pub fn run() {
             cloud_sync::career_resources,
             leetcode::leetcode_summary,
             leetcode::import_leetcode,
+            lc_workout::fetch_leetcode_problem,
+            lc_workout::run_leetcode_java,
+            lc_workout::lc_catalog_stats,
+            lc_workout::lc_catalog_list,
+            lc_workout::lc_catalog_tags,
+            lc_workout::lc_catalog_neighbor,
+            lc_workout::lc_catalog_fetch_problem_gz,
             get_workspace,
             save_snapshot_now,
             set_theme,

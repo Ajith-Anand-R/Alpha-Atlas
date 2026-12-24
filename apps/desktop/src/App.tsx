@@ -18,6 +18,7 @@ import type {
 
 const TodayView = lazy(() => import("./views/TodayView").then((m) => ({ default: m.TodayView })));
 const ProblemsView = lazy(() => import("./views/ProblemsView").then((m) => ({ default: m.ProblemsView })));
+const LcWorkoutView = lazy(() => import("./views/LcWorkoutView").then((m) => ({ default: m.LcWorkoutView })));
 const RoadmapView = lazy(() => import("./views/RoadmapView").then((m) => ({ default: m.RoadmapView })));
 const RecallView = lazy(() => import("./views/RecallView").then((m) => ({ default: m.RecallView })));
 const JavaStudioView = lazy(() => import("./views/JavaStudioView").then((m) => ({ default: m.JavaStudioView })));
@@ -270,7 +271,7 @@ export default function App() {
         />
       )}
 
-      <main className="surface-canvas min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <main className={`surface-canvas min-h-0 flex-1 overflow-x-hidden ${activeView === "workout" ? "overflow-hidden" : "overflow-y-auto"}`}>
         <ErrorBoundary viewKey={activeView}>
           <Suspense fallback={<ViewFallback />}>
             {activeView === "today" && (
@@ -294,6 +295,17 @@ export default function App() {
                 onUpdateProblem={async (payload) => runAction(() => api.updateProblem(payload), "Problem updated.")}
                 onDeleteProblem={async (id) => runAction(() => api.deleteProblem(id), "Problem deleted.", "info")}
                 onAddToRecall={async (id, pattern) => runAction(() => api.addRecallCard(id, pattern, [], ""), "Added to Revision.")}
+              />
+            )}
+            {activeView === "workout" && (
+              <LcWorkoutView
+                data={data}
+                initialQuery={focusTarget?.view === "workout" ? focusTarget.entityId : undefined}
+                onLogAttempt={async (payload) => runAction(() => api.logAttempt(payload), "Accepted & logged to DSA Sheet.")}
+                onAddProblem={async (payload) => runAction(() => api.addProblem(payload), `Added #${payload.leetcodeNum} to DSA Sheet.`)}
+                onUpdateProblem={async (payload) => runAction(() => api.updateProblem(payload), "Problem updated in DSA Sheet.")}
+                onSaveNote={async (payload) => runAction(() => api.upsertNote(payload), "Saved to Alpha Atlas Notes.")}
+                onExit={() => navigate("problems")}
               />
             )}
             {activeView === "roadmap" && (

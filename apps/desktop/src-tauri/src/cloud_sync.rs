@@ -6,10 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::State;
 
 #[derive(Deserialize, Serialize)]
-struct Pairing {
-    endpoint: String,
-    certificate: String,
-    token: String,
+pub(super) struct Pairing {
+    pub(super) endpoint: String,
+    pub(super) certificate: String,
+    pub(super) token: String,
 }
 
 #[derive(Deserialize)]
@@ -58,7 +58,13 @@ fn portable(mut workspace: WorkspaceState) -> Result<Value, String> {
     serde_json::to_value(workspace).map_err(|error| error.to_string())
 }
 
-fn transport(pairing: &Pairing) -> Result<(reqwest::Client, reqwest::Url), String> {
+pub(super) fn read_pairing(state: &AppState) -> Result<Pairing, String> {
+    let raw = std::fs::read(path(state, "cloud-pairing.json"))
+        .map_err(|_| "Pair this device with Alpha Cloud first")?;
+    serde_json::from_slice(&raw).map_err(|_| "Atlas pairing file is invalid".to_string())
+}
+
+pub(super) fn transport(pairing: &Pairing) -> Result<(reqwest::Client, reqwest::Url), String> {
     let mut url =
         reqwest::Url::parse(&pairing.endpoint).map_err(|_| "Invalid Atlas HTTPS address")?;
     if url.scheme() != "https"
